@@ -1,0 +1,43 @@
+{
+  "name": "@consetto/calm-client",
+  "version": "0.1.0",
+  "description": "Client for the SAP Cloud ALM APIs: authentication, one HTTP client per service, OData helpers, typed errors and a request budget. The client calmcp is built on.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/consetto/calmcp.git",
+    "directory": "packages/calm-client"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./destination": {
+      "types": "./dist/destination.d.ts",
+      "default": "./dist/destination.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "dependencies": {
+    "undici": "^8.12.4"
+  },
+  "peerDependencies": {
+    "@sap-cloud-sdk/connectivity": "^4.10.0"
+  },
+  "peerDependenciesMeta": {
+    "@sap-cloud-sdk/connectivity": {
+      "optional": true
+    }
+  }
+}

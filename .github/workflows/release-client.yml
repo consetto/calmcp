@@ -1,0 +1,80 @@
+# Attach the packed Cloud ALM client to a GitHub release for every `calm-client-v*` tag.
+#
+# The client (src/client, package @consetto/calm-client) has its own version and its own tags, apart
+# from calmcp's `v*` tags and their bundle (release.yml). Other projects install the tarball by the
+# URL of the release asset; their lock file pins its hash.
+#
+# The job tests, packs the client, uses the tarball in an empty project, and attaches it. When no
+# release exists for the tag yet, a DRAFT is created: write its notes and publish it by hand. The
+# asset can be downloaded by others only once the release is published. The release is created as
+# "not latest", so that the latest release of this repository stays a calmcp version.
+#
+# Run it again for an existing tag from the Actions tab ("Run workflow").
+
+name: Release client
+
+on:
+  push:
+    tags: ['calm-client-v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to build and attach, e.g. calm-client-v0.1.0'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  tarball:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      # Needed to create the draft release and upload the asset; nothing else in this job writes.
+      contents: write
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Check the tag matches the package version
+        run: |
+          version="$(node -p "require('./packages/calm-client/package.json').version")"
+          if [ "calm-client-v${version}" != "${TAG}" ]; then
+            echo "::error::tag ${TAG} does not match the version ${version} in packages/calm-client/package.json"
+            exit 1
+          fi
+          echo "VERSION=${version}" >> "${GITHUB_ENV}"
+
+      - name: Test
+        run: npm test
+
+      # Compiles src/client alone, packs it, installs the tarball into an empty project and uses it
+      # there. What is attached below is the file this step tested.
+      - name: Pack the client and use it in an empty project
+        run: npm run test:client
+
+      # The token is given to this step only: npm install scripts, tests and the build never see it.
+      - name: Attach to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tarball="packages/calm-client/consetto-calm-client-${VERSION}.tgz"
+          sha256sum "${tarball}"
+          if ! gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release create "${TAG}" --draft --verify-tag --latest=false \
+              --title "Cloud ALM client ${VERSION}" --notes "Release notes to follow."
+          fi
+          gh release upload "${TAG}" "${tarball}" --clobber

@@ -32,7 +32,7 @@ Found while researching this proposal:
   gets an unfiltered list that looks filtered, the failure AGENTS.md puts first.
 - **Scopes are in the specs only partly.** Only the Projects (`CALM_PJM.yaml`) and Tasks
   (`CALM_TKM.yaml`) specs annotate each operation with its OAuth scope. The others rely on SAP's API
-  guide, so `src/calm/scopes.ts` can be checked against the specs for two services only.
+  guide, so `src/client/scopes.ts` can be checked against the specs for two services only.
 - Knowledge about one area is spread over the operation files: for tasks, `registry/list.ts`,
   `registry/get.ts`, `create.ts`, `constants.ts`/`codeLists.ts`, `config.ts` (`SERVICE_PATHS`) and
   `calm/scopes.ts`. The "Change these together" table in AGENTS.md exists because of that.

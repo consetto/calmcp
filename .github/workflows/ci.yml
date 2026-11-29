@@ -71,6 +71,12 @@ jobs:
       - name: End-to-end tests
         run: npm run test:e2e
 
+      # src/client is also published as @consetto/calm-client. This packs it and installs the
+      # tarball into an empty project, which catches a file missing from the package, an import the
+      # package does not declare and a broken entry point. It talks to a local server only.
+      - name: Pack the Cloud ALM client and use it in an empty project
+        run: npm run test:client
+
   # The BTP descriptors are only exercised by `cf deploy`, so a mistake would otherwise surface
   # there. mbt validates mta.yaml; the script checks xs-security.json against the scopes the code
   # requires.

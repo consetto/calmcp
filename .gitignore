@@ -35,3 +35,6 @@ Makefile.mta
 .idea/
 .vscode/
 .claude/
+
+# The packed Cloud ALM client (npm run build:client)
+packages/calm-client/*.tgz
