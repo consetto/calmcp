@@ -1,7 +1,7 @@
 // `src/client` is published as the package `@consetto/calm-client`. It is compiled twice, into
 // calmcp and into the package, so it must stand on its own: these tests fail when a file in it
 // reaches into the rest of calmcp, uses a dependency the package does not declare, or when the
-// package declares a dependency at another version than calmcp tests it with.
+// package declares a range for a dependency that leaves out the version calmcp tests it with.
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -22,6 +22,34 @@ interface PackageJson {
 const readJson = (path: string) => JSON.parse(readFileSync(path, 'utf8')) as PackageJson;
 const pkg = readJson(join(ROOT, 'packages', 'calm-client', 'package.json'));
 const app = readJson(join(ROOT, 'package.json'));
+
+/** The versions `npm ci` installs: the ones every test of calmcp runs with. */
+const lock = JSON.parse(readFileSync(join(ROOT, 'package-lock.json'), 'utf8')) as {
+  packages: Record<string, { version?: string }>;
+};
+const installedVersion = (name: string) => lock.packages[`node_modules/${name}`]?.version;
+
+/**
+ * Whether a version lies in a caret range, as npm reads it: `^1.2.3` takes 1.x from 1.2.3 on,
+ * `^0.2.3` takes 0.2.x from 0.2.3 on, `^0.0.3` takes 0.0.3 only. Anything it cannot judge, another
+ * kind of range or a pre-release, is not in the range: the check must not pass by not understanding.
+ */
+function inCaretRange(version: string | undefined, range: string): boolean {
+  const wanted = /^\^(\d+)\.(\d+)\.(\d+)$/.exec(range)?.slice(1).map(Number);
+  const actual = /^(\d+)\.(\d+)\.(\d+)$/
+    .exec(version ?? '')
+    ?.slice(1)
+    .map(Number);
+  if (!wanted || !actual) return false;
+  // The leftmost part of the range that is not zero must stay; what follows it may only grow.
+  const firstNonZero = wanted.findIndex((part) => part !== 0);
+  const lead = firstNonZero < 0 ? 2 : firstNonZero;
+  for (let i = 0; i <= lead; i++) if (actual[i] !== wanted[i]) return false;
+  for (let i = lead + 1; i < 3; i++) {
+    if (actual[i] !== wanted[i]) return (actual[i] as number) > (wanted[i] as number);
+  }
+  return true;
+}
 
 const files = readdirSync(CLIENT).filter((name) => name.endsWith('.ts'));
 
@@ -89,12 +117,44 @@ describe('the Cloud ALM client as a package', () => {
     expect([...reached, 'destination.ts'].sort()).toEqual([...files].sort());
   });
 
-  it('declares its dependencies at the versions calmcp runs and tests with', () => {
-    for (const [name, range] of Object.entries({
-      ...pkg.dependencies,
-      ...pkg.peerDependencies,
-    })) {
-      expect(app.dependencies?.[name], name).toBe(range);
+  // The ranges need not be equal: an update of calmcp's dependency within the client's range
+  // changes nothing for the package. They part ways when calmcp moves to a version the client's
+  // range does not take, such as the next major; then the client has to follow, or be released.
+  it('declares ranges that take the versions calmcp runs and tests with', () => {
+    const declared = { ...pkg.dependencies, ...pkg.peerDependencies };
+    expect(Object.keys(declared)).not.toHaveLength(0);
+    for (const [name, range] of Object.entries(declared)) {
+      expect(app.dependencies?.[name], `${name} is a dependency of calmcp`).toBeDefined();
+      const installed = installedVersion(name);
+      expect(
+        inCaretRange(installed, range),
+        `${name}: calmcp tests with ${installed}, the client declares ${range}`,
+      ).toBe(true);
+    }
+  });
+
+  it('judges a caret range as npm does, and refuses what it cannot judge', () => {
+    const cases: [version: string | undefined, range: string, expected: boolean][] = [
+      ['8.13.1', '^8.13.1', true],
+      ['8.14.0', '^8.13.1', true],
+      ['8.13.2', '^8.13.1', true],
+      ['8.13.0', '^8.13.1', false],
+      ['8.12.9', '^8.13.1', false],
+      ['9.0.0', '^8.13.1', false],
+      ['7.99.0', '^8.13.1', false],
+      ['0.2.5', '^0.2.3', true],
+      ['0.3.0', '^0.2.3', false],
+      ['0.2.2', '^0.2.3', false],
+      ['0.0.3', '^0.0.3', true],
+      ['0.0.4', '^0.0.3', false],
+      ['8.14.0-beta.1', '^8.13.1', false],
+      ['8.14.0', '>=8.13.1', false],
+      ['8.14.0', '~8.14.0', false],
+      ['8.14.0', '8.14.0', false],
+      [undefined, '^8.13.1', false],
+    ];
+    for (const [version, range, expected] of cases) {
+      expect(inCaretRange(version, range), `${version} in ${range}`).toBe(expected);
     }
   });
 
