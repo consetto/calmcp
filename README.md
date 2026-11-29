@@ -761,7 +761,8 @@ node scripts/tool-surface.mjs diff before.json after.json
 
 The part of calmcp that talks to Cloud ALM (`src/client`) is also packed as
 [`@consetto/calm-client`](packages/calm-client/README.md), for other projects that need the same
-client without the MCP server. `npm run build:client` builds the tarball.
+client without the MCP server. `npm run build:client` builds the tarball; each version is attached
+to a release tagged `calm-client-v<version>`.
 
 ## Versioning and stability
 

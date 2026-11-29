@@ -1,0 +1,15 @@
+# Changelog of the Cloud ALM client
+
+The client has its own version, independent of calmcp's. Before 1.0 a minor version may change the
+interface.
+
+## 0.1.0
+
+The first version: the client calmcp is built on, packed for other projects.
+
+- Authentication: OAuth2 client credentials, the sandbox API key, and a BTP Destination as a
+  separate entry point.
+- One HTTP client per Cloud ALM service, with reads, and creating and updating behind two switches
+  that are off by default.
+- OData and REST query building, the error types, and validated connection settings.
+- A request budget: at most a given number of requests in any window of a given length.

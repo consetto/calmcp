@@ -27,6 +27,15 @@ Not an SAP product.
 - **A request budget.** Cloud ALM allows a tenant 500 requests per 5 seconds, counted over all its
   clients. `RequestBudget` keeps a host within the share it is given, in every window.
 
+## Install
+
+The tarball of each version is attached to a release of the calmcp repository. Install it by its
+address; the lock file of your project pins its hash:
+
+```bash
+npm install https://github.com/consetto/calmcp/releases/download/calm-client-v0.1.0/consetto-calm-client-0.1.0.tgz
+```
+
 ## Use
 
 ```ts

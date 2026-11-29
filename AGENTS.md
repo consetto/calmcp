@@ -80,5 +80,9 @@ and within the JSON Schema subset strict hosts (Copilot Studio, Gemini) accept.
 - Commit messages: a short plain subject, no conventional-commit prefix.
 - Never commit secrets, tenant names or customer data, including in test fixtures and PR evidence.
 - Check `docs/ROADMAP.md` and update it in the same PR.
+- A release of the Cloud ALM client is separate: raise the version in
+  `packages/calm-client/package.json`, add it to `packages/calm-client/CHANGELOG.md`, and push the
+  tag `calm-client-v<x.y.z>`. The workflow attaches the tarball to a draft release; publish it by
+  hand, not as the latest release.
 - A release is `npm version <x.y.z>` plus pushing the tag; the release workflow builds and attaches
   `calmcp-<version>.mcpb`. Every GitHub release needs that bundle.
