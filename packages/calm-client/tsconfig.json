@@ -1,0 +1,12 @@
+{
+  // Compiles the Cloud ALM client, which lives in src/client and is also compiled into calmcp
+  // itself, into the package @consetto/calm-client. One source, two outputs.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "../../src/client",
+    "outDir": "dist",
+    "declaration": true,
+    "sourceMap": false
+  },
+  "include": ["../../src/client"]
+}

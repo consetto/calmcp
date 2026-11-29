@@ -44,6 +44,14 @@ described on the [GitHub releases page](https://github.com/consetto/calmcp/relea
 
 ### Added
 
+- The Cloud ALM client that calmcp is built on is now also a package of its own,
+  `@consetto/calm-client`, for other projects that talk to Cloud ALM: authentication, the HTTP
+  client per service, OData query building, the error types and the connection settings. Its
+  source moved to `src/client`; `npm run build:client` packs it. calmcp behaves as before: its
+  tests pass unchanged, and what models see (tools, descriptions, messages) is identical.
+- The client can limit how fast it sends requests (`RequestBudget`, at most a given number of
+  requests in any window of a given length), so that a host can stay within a share of the
+  tenant's 500 requests per 5 seconds. calmcp itself does not set a limit yet.
 - `--dotenv <path>` reads settings from an env file. Variables that are already set keep their
   value, and a file that cannot be read stops the server.
 

@@ -34,8 +34,9 @@ From the architecture review of 2026-11-05, in the order proposed.
   (clients, budget, signal, audit, logger, caller) to the handlers; choose the budget by the
   client's `clientInfo`. Fold `ShapeError` and `LookupError` into `CalmError` with a code.
 - **Outbound rate limit and cache.** Cloud ALM allows 500 requests per 5 seconds per tenant, shared
-  with every other integration; nothing in calmcp limits concurrent calls across users. A token
-  bucket in `CalmHttpClient`, and a short-lived cache for projects, timeboxes, code lists and
+  with every other integration; nothing in calmcp limits concurrent calls across users. The client
+  has the limiter (`RequestBudget`, option `rateLimiter`); calmcp does not set one yet, because the
+  right share and what a waiting tool call should report are open. Also a short-lived cache for projects, timeboxes, code lists and
   display id to uuid lookups (which never change). The inbound rate limit is per instance; document
   that or move it to a shared store.
 - **Audit log retention.** Writes are audited only in the application log, which Cloud Foundry

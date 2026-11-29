@@ -18,6 +18,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "build:mcpb": "npm run build && node scripts/build-mcpb.mjs",
+    "build:client": "node scripts/build-client.mjs",
+    "test:client": "node scripts/build-client.mjs --smoke",
     "version:check": "node scripts/sync-version.mjs --check",
     "version:sync": "node scripts/sync-version.mjs",
     "version": "node scripts/sync-version.mjs && git add mcpb-manifest.json mta.yaml src/server.ts",

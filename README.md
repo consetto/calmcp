@@ -732,10 +732,11 @@ npm run typecheck        # type-check src and tests (Vitest itself does not)
 npm run test:integration # live backend from .env; skipped without credentials
                          # CALM_TEST_PROJECT_ID=<uuid> adds the project-scoped checks
 npm run build && npm run test:e2e   # real MCP calls over stdio and HTTP
+npm run test:client      # pack the Cloud ALM client and use it in an empty project
 ```
 
 Pushes to `main` and every pull request run `npm ci`, the dependency audit, the version check,
-lint, the type-check, unit tests, the build and the e2e tests on Node 22 and 24 ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+lint, the type-check, unit tests, the build, the e2e tests and the check of the packed client on Node 22 and 24 ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 `npm ci` installs strictly from the lockfile, so a stale local `node_modules` can never be mistaken
 for a real failure again. The same workflow validates `mta.yaml` with `mbt`, checks that
 `xs-security.json` still defines the scopes the code requires
@@ -755,6 +756,12 @@ comment. To compare two builds locally:
 node scripts/tool-surface.mjs snapshot dist/index.js after.json
 node scripts/tool-surface.mjs diff before.json after.json
 ```
+
+## The Cloud ALM client as a package
+
+The part of calmcp that talks to Cloud ALM (`src/client`) is also packed as
+[`@consetto/calm-client`](packages/calm-client/README.md), for other projects that need the same
+client without the MCP server. `npm run build:client` builds the tarball.
 
 ## Versioning and stability
 
