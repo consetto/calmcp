@@ -47,6 +47,16 @@ From the architecture review of 2026-11-05, in the order proposed.
 
 ## Watch
 
+- **MCP protocol 2026-07-28.** calmcp is on the TypeScript SDK v1 and speaks revisions up to
+  2025-11-25; 2026-07-28 (no `initialize`, `server/discover`, multi-round-trip input requests,
+  stricter OAuth) needs the SDK v2 (`@modelcontextprotocol/server`). No client calmcp serves has
+  announced 2026-07-28 yet, and a client that speaks both falls back to `initialize` on the 400 and
+  `-32000` that `tests/unit/mcpEra.test.ts` pins. Migrate, answering both revisions on one
+  endpoint, when Claude, Copilot Studio, VS Code Copilot or Gemini announce 2026-07-28 or deprecate
+  `initialize`, or a browser client uses v2's automatic negotiation. calmcp is already stateless
+  and never elicits, so the work is the SDK imports (12 files), the transports, and a review of the
+  OAuth proxy against the new `iss` and `application_type` rules.
+
 - **Analytics `QualityGates` answers 403** with every documented read scope on the instance; the
   scope it needs is not documented. `document_approval_states` answers 404 on a tenant whose
   `$metadata` lists it.
