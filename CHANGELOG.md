@@ -4,6 +4,15 @@ calmcp follows [semantic versioning](https://semver.org) from 1.0 on; the README
 "Versioning and stability" says what counts as the public interface. Releases before 1.0 are
 described on the [GitHub releases page](https://github.com/consetto/calmcp/releases).
 
+## Unreleased
+
+### Security
+
+- `node-forge` 1.4.4 by a lockfile update, for GHSA-w73w-hhm4-q25p (low): a multi-prime RSA
+  private key is read as a two-prime key, and signatures made with it reveal a factor of the
+  modulus. calmcp does not reach that code: the library comes in through the SAP Cloud SDK, which
+  uses it only to convert a Java keystore of a BTP destination to PEM; forge signs nothing there.
+
 ## 1.2.0
 
 Security hardening, and the Cloud ALM client as a package of its own. Two changes can stop an
