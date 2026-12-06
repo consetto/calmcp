@@ -4,7 +4,16 @@ calmcp follows [semantic versioning](https://semver.org) from 1.0 on; the README
 "Versioning and stability" says what counts as the public interface. Releases before 1.0 are
 described on the [GitHub releases page](https://github.com/consetto/calmcp/releases).
 
-## Unreleased
+## 1.2.0
+
+Security hardening, and the Cloud ALM client as a package of its own. Two changes can stop an
+existing setup from starting; check them before updating:
+
+- calmcp started next to a `.env` that it relied on: add `--dotenv .env` (or an absolute path).
+- `CALM_HTTP_API_KEY` shorter than 32 characters: set a new key (`openssl rand -base64 48`) and
+  update the clients that send it.
+
+Both are described under Security.
 
 ### Security
 
@@ -41,6 +50,10 @@ described on the [GitHub releases page](https://github.com/consetto/calmcp/relea
   GHSA-3gg2-335m-rxc6, GHSA-4m76-xfj5-7975, GHSA-46wx-v44x-9hh2, GHSA-jpvv-r467-5p4w,
   GHSA-qv5m-9pm6-hqp3). calmcp does not reach that code: the MCP SDK uses one function of the
   node server to convert a request, behind calmcp's own Express routing and bearer check.
+- `cross-spawn` 7.1.2 by a lockfile update, for three advisories about command and argument
+  injection on Windows when a batch file is spawned (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh,
+  GHSA-w3gc-668g-rf8f). calmcp does not reach that code: the library comes in through the MCP SDK,
+  which uses it only in its stdio client, to start a server; calmcp is the server.
 
 ### Added
 
@@ -54,6 +67,11 @@ described on the [GitHub releases page](https://github.com/consetto/calmcp/relea
   tenant's 500 requests per 5 seconds. calmcp itself does not set a limit yet.
 - `--dotenv <path>` reads settings from an env file. Variables that are already set keep their
   value, and a file that cannot be read stops the server.
+
+### Dependencies
+
+- `undici` 8.14.0, the HTTP client calmcp talks to Cloud ALM with (no advisory). Other runtime
+  and development dependencies are raised to their latest patch releases.
 
 ### Documentation
 
