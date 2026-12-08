@@ -25,6 +25,7 @@ to change it without breaking what models rely on.
 | `src/transport/` | stdio and Streamable HTTP (auth, CORS, rate limit, OAuth redirect allowlist in `redirects.ts`) |
 | `src/client/` | The Cloud ALM client, also published as the package `@consetto/calm-client`: authentication, HTTP client per Cloud ALM service, OData query building, scope hints for 403, connection settings, errors, request budget. Stands on its own: no import from the rest of calmcp |
 | `src/auth/`, `src/calm/` | calmcp's side of the client: which authentication to use, calmcp's wording of refusals and hints |
+| `src/serviceKey.ts`, `src/cli/` | The service key file (`CALM_SERVICE_KEY`, the key `setup` saves) and the `calmcp setup` and `calmcp doctor` commands: connection check, MCP client configuration |
 | `packages/calm-client/` | Package definition, readme and build configuration of the client; no source |
 | `src/tools/index.ts` | Tool registration: names, descriptions, annotations, input schemas |
 | `src/tools/schemas.ts` | Tool input schemas (zod), made strict at registration |

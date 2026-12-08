@@ -36,7 +36,7 @@ Ask, for example:
 | --- | --- |
 | Claude Desktop on your computer | Download `calmcp-<version>.mcpb` from the [latest release](https://github.com/consetto/calmcp/releases/latest), double-click it and enter your Cloud ALM service key details. [Details](#install-in-claude-desktop-one-click-mcpb) |
 | To try it without a tenant | Use the free SAP Business Accelerator Hub sandbox: `CALM_SANDBOX=true` and your hub API key. [Configuration](#configuration) |
-| Claude Code, Codex, Cursor, VS Code or another local MCP client | Run it with `npx -y calmcp` and your service key details. [Install with npx](#install-with-npx-any-local-mcp-client) |
+| Claude Code, Codex, Cursor, VS Code or another local MCP client | Run `npx -y calmcp setup` with the service key file from SAP BTP. [Install with npx](#install-with-npx-any-local-mcp-client) |
 | Your team, claude.ai or Copilot Studio | Deploy it to SAP BTP Cloud Foundry; every user signs in with their BTP user. [Deploy](#deploy-to-sap-btp-cloud-foundry), [Copilot Studio](docs/copilot-studio.md) |
 
 ## Tools
@@ -418,10 +418,13 @@ calmcp reads the task, and sends the merged list. What else it does, and why (ch
 ## Configuration
 
 Configuration is read from environment variables (see [`.env.example`](.env.example)), or from an
-env file named with `--dotenv <path>`. Two local auth modes, plus a BTP destination mode:
+env file named with `--dotenv <path>`. The connection comes from a service key file, the OAuth2
+variables, the sandbox, or a BTP destination:
 
 | Variable | Description |
 | --- | --- |
+| `CALM_SERVICE_KEY` | Path of a service key file of the SAP Cloud ALM API service instance; tenant, regions and credentials are read from it. Cannot be combined with the four OAuth2 variables, `CALM_AUTH_REGION`, `CALM_DESTINATION_NAME` or `CALM_SANDBOX`. When nothing configures the connection, the CLI uses the key `calmcp setup` saved. |
+| `CALM_CONFIG_DIR` | Where `calmcp setup` saves the key and the server looks for it (default `~/.config/calmcp`, `%APPDATA%\calmcp` on Windows). |
 | `CALM_SANDBOX` | `true` to use the SAP Business Accelerator Hub sandbox with `CALM_API_KEY`. |
 | `CALM_API_KEY` | Sandbox API key (sandbox mode). |
 | `CALM_TENANT`, `CALM_REGION` | Tenant subdomain and region (e.g. `eu10`) for OAuth2 mode. |
@@ -517,11 +520,42 @@ SAP's *API Guide for SAP Cloud ALM*, section "API Scopes".
 ## Install with npx (any local MCP client)
 
 calmcp is on npm as [`calmcp`](https://www.npmjs.com/package/calmcp) and needs
-[Node.js 22](https://nodejs.org) or later. The client starts it with `npx -y calmcp` and passes
-the connection in the environment: tenant subdomain and region of your Cloud ALM tenant, and the
-client id and secret of a service key of the *SAP Cloud ALM API* service instance (see
-[Cloud ALM API scopes](#cloud-alm-api-scopes)). Add `CALM_WRITE_ENABLED` or `CALM_UPDATE_ENABLED`
-only if the assistant may create or change objects.
+[Node.js 22](https://nodejs.org) or later. You need a service key of the *SAP Cloud ALM API*
+service instance: the JSON file SAP BTP gives you when you create a service key for the instance
+(its scopes: [Cloud ALM API scopes](#cloud-alm-api-scopes)). Then run:
+
+```bash
+npx -y calmcp setup
+```
+
+`setup` asks for the key file (it offers service keys downloaded in the last two weeks), checks it
+against Cloud ALM (a token, its scopes, one read of the project list) and only then saves it,
+readable only by you, in `~/.config/calmcp/service-key.json` (`%APPDATA%\calmcp` on Windows). It
+then offers to add calmcp to the MCP clients it finds: Claude Code, Codex, Cursor, Claude Desktop
+and VS Code. Each gets the same entry, `npx -y calmcp`, without settings: calmcp reads the saved
+key, so no client configuration holds the secret. An entry named calmcp that a client already has
+is left as it is, and a configuration file with comments is not rewritten: setup prints the entry
+to add instead.
+
+```bash
+npx -y calmcp setup ~/Downloads/key.json --client claude-code,cursor   # ask nothing
+npx -y calmcp doctor   # Node.js, the saved key, token, scopes, one read, which clients have calmcp
+```
+
+Run `setup` again after the key changes. After it saved the key, these buttons add calmcp to
+Cursor and VS Code:
+
+[![Install in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=calmcp&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImNhbG1jcCJdfQ==)
+[![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_calmcp-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522calmcp%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522calmcp%2522%255D%257D)
+
+calmcp stays read-only. Add `CALM_WRITE_ENABLED` or `CALM_UPDATE_ENABLED` to a client's calmcp
+entry only if the assistant there may create or change objects.
+
+### Without setup
+
+Instead of the saved key, a client entry can name the key file with `CALM_SERVICE_KEY`, or pass
+the connection in four variables: tenant subdomain and region of your Cloud ALM tenant, and the
+client id and secret from the service key.
 
 **Claude Code**
 

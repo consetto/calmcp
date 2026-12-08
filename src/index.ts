@@ -4,11 +4,16 @@
 
 import { loadXsuaaCredentials, resolveAppUrl, type XsuaaCredentials } from '@arc-mcp/xsuaa-auth';
 import { Command } from 'commander';
+import { CLIENTS } from './cli/clients.js';
+import { runDoctor } from './cli/doctor.js';
+import { terminalIo } from './cli/io.js';
+import { runSetup } from './cli/setup.js';
 import { Config, httpSettingsFromEnv, transportFromEnv } from './config.js';
 import { loadEnvFile, unreadEnvFileHint } from './envFile.js';
 import { ConfigError } from './errors.js';
 import { createLogger } from './logging.js';
 import { buildMcpServer, createClients, VIEWER_SCOPE, WRITER_SCOPE } from './server.js';
+import { savedKeyPath } from './serviceKey.js';
 import { createHttpApp } from './transport/http.js';
 import { startStdio } from './transport/stdio.js';
 
@@ -56,8 +61,38 @@ async function main(): Promise<void> {
       '--dotenv <path>',
       'read settings from this env file; a .env in the working directory is not read on its own',
     )
-    .parse();
-  const options = program.opts<CliOptions>();
+    .action(async () => serve(program.opts<CliOptions>()));
+  program
+    .command('setup')
+    .description(
+      'check a Cloud ALM API service key, save it for calmcp and add calmcp to your MCP clients',
+    )
+    .argument('[keyfile]', 'the service key file downloaded from SAP BTP')
+    .option(
+      '--client <ids>',
+      `clients to add calmcp to: ${CLIENTS.map((c) => c.id).join(', ')} or none`,
+    )
+    .option('--no-input', 'ask nothing; name the key file and the clients')
+    .action(async (keyfile: string | undefined, opts: { client?: string; input: boolean }) => {
+      const clients = opts.client
+        ?.split(',')
+        .map((id) => id.trim())
+        .filter(Boolean);
+      process.exitCode = await runSetup({ key: keyfile, clients }, terminalIo(opts.input));
+    });
+  program
+    .command('doctor')
+    .description(
+      'check the Node.js version, the saved key, token, scopes, one read and your MCP clients',
+    )
+    .action(async () => {
+      process.exitCode = await runDoctor(terminalIo(false));
+    });
+  await program.parseAsync();
+}
+
+/** Start the MCP server. */
+async function serve(options: CliOptions): Promise<void> {
   // Only a file the operator names: see src/envFile.ts. Variables already set keep their value.
   if (options.dotenv !== undefined) {
     envFileGiven = true;
@@ -65,7 +100,8 @@ async function main(): Promise<void> {
   }
 
   // Every setting is read and checked before anything starts, so a typo stops the server here.
-  const config = Config.fromEnv();
+  // With no connection configured, the key `calmcp setup` saved is used.
+  const config = Config.fromEnv(process.env, { savedKeyPath: savedKeyPath() });
   const transport = transportFromEnv(process.env, options.http === true);
   const http = transport === 'http' ? httpSettingsFromEnv(process.env, options.port) : undefined;
   const logger = createLogger(config.debug);
