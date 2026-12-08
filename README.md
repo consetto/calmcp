@@ -1,23 +1,43 @@
-# calmcp - Cloud ALM MCP Server
+# calmcp: SAP Cloud ALM MCP Server
 
-> Upgrading an XSUAA deployment? Read the [OAuth upgrade guide](docs/XSUAA-AUTH-UPGRADE.md) before redeploying.
+calmcp connects AI assistants to **SAP Cloud ALM** (CALM) through the
+[Model Context Protocol](https://modelcontextprotocol.io) (MCP). Claude, GitHub Copilot,
+Microsoft Copilot Studio, Gemini, Cursor and every other MCP client can then answer questions
+about the requirements, user stories, defects, features, test cases, documents, process
+hierarchy and analytics of your Cloud ALM tenant, and, when you allow it, create tasks,
+features, documents, comments and links.
 
-A [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server that bridges AI
-assistants (Claude, GitHub Copilot, …) to **SAP Cloud ALM** (aka CALM). It exposes the Cloud ALM APIs
-through four consolidated, intent-based read tools (plus two opt-in write tools), runs over **stdio** locally or **Streamable HTTP**
-remotely, and deploys to **SAP BTP Cloud Foundry**.
+- **Runs where you need it.** Locally over stdio, with a one-click Claude Desktop extension, or
+  as a shared Streamable HTTP server on **SAP BTP Cloud Foundry** with XSUAA sign-in and role
+  collections, for a whole team, claude.ai or Copilot Studio.
+- **Read-only by default, never deletes.** An operator opts in to **creating** documents,
+  features, tasks, task comments, library entries and links with `CALM_WRITE_ENABLED=true`
+  ([Write access](#write-access-opt-in)), and separately to **changing fields of existing
+  features and the tags of tasks** with `CALM_UPDATE_ENABLED=true`
+  ([Update access](#update-access-opt-in)). There is no delete.
+- **Complete answers, or a clear statement that they are not.** "How many?" is one call
+  (`count_only`, `group_by`), tenant-wide or per project. An unknown parameter or field is
+  refused instead of ignored, and a result too large for the client is withheld with a summary
+  instead of being cut off mid-record.
+- **Small tool surface.** Four intent-based read tools (plus two opt-in write tools) cover all
+  of Cloud ALM's public APIs: Tasks, Projects, Features, Documents, Test Management, Process
+  Hierarchy, Analytics, Status Events, Landscape and the Cross-Library.
 
-> calmcp is read-only by default: it never changes or deletes data in SAP Cloud ALM. An operator
-> can opt in to **creating** documents, features, tasks, task comments, library entries and links
-> between existing objects with
-> `CALM_WRITE_ENABLED=true` ([Write access](#write-access-opt-in)), and separately to **changing
-> fields of existing features and the tags of tasks** with `CALM_UPDATE_ENABLED=true`
-> ([Update access](#update-access-opt-in)). Nothing is ever deleted.
+Ask, for example:
 
-`calmcp` is my second SAP Cloud ALM MCP bridge. It succeeds an earlier
-**Rust** implementation [sap-cloud-alm-mcp](https://github.com/consetto/sap-cloud-alm-odata-mcp) and reuses the knowledge of the Cloud ALM APIs, while taking a different technical direction.
+- *"How many open defects are there per project?"*
+- *"Which user stories in Sprint 5 are still open, and who owns them?"*
+- *"Which features of project S4 Transformation are in testing?"*
+- *"Create a user story for the credit check in project S4 Transformation."*
 
-The architecture is based on [`marianfoo's`](https://github.com/marianfoo) [`arc-1`](https://github.com/marianfoo/arc-1) as reference architecture. See [docs/PREDECESSOR.md](docs/PREDECESSOR.md) for the project's lineage.
+## Quick start
+
+| You want | Do this |
+| --- | --- |
+| Claude Desktop on your computer | Download `calmcp-<version>.mcpb` from the [latest release](https://github.com/consetto/calmcp/releases/latest), double-click it and enter your Cloud ALM service key details. [Details](#install-in-claude-desktop-one-click-mcpb) |
+| To try it without a tenant | Use the free SAP Business Accelerator Hub sandbox: `CALM_SANDBOX=true` and your hub API key. [Configuration](#configuration) |
+| Another local MCP client | Build it and run it over stdio. [Run over stdio](#run-over-stdio-local-mcp-clients) |
+| Your team, claude.ai or Copilot Studio | Deploy it to SAP BTP Cloud Foundry; every user signs in with their BTP user. [Deploy](#deploy-to-sap-btp-cloud-foundry), [Copilot Studio](docs/copilot-studio.md) |
 
 ## Tools
 
@@ -494,7 +514,7 @@ Grant only what the deployment should expose: every caller of calmcp sees what t
 The write scopes are listed under [Write access](#write-access-opt-in). The full scope list is in
 SAP's *API Guide for SAP Cloud ALM*, section "API Scopes".
 
-## Install in Claude Desktop — one-click (`.mcpb`)
+## Install in Claude Desktop: one-click (`.mcpb`)
 
 The simplest path for a single developer: install calmcp as a Claude Desktop extension.
 
@@ -573,6 +593,8 @@ curl http://localhost:8080/health
 ```
 
 ## Deploy to SAP BTP Cloud Foundry
+
+> Upgrading an XSUAA deployment? Read the [OAuth upgrade guide](docs/XSUAA-AUTH-UPGRADE.md) before redeploying.
 
 calmcp authenticates to Cloud ALM via a bound **Destination** (type OAuth2 client-credentials,
 URL = your Cloud ALM API base, e.g. `https://<tenant>.<region>.alm.cloud.sap/api`). Set
@@ -784,6 +806,13 @@ Not covered:
   sub-classifications) disappears from calmcp too, in a minor release, with a note in the changelog.
 
 Security issues: see [SECURITY.md](SECURITY.md).
+
+## History
+
+`calmcp` is my second SAP Cloud ALM MCP bridge. It succeeds an earlier
+**Rust** implementation [sap-cloud-alm-mcp](https://github.com/consetto/sap-cloud-alm-odata-mcp) and reuses the knowledge of the Cloud ALM APIs, while taking a different technical direction.
+
+The architecture is based on [`marianfoo's`](https://github.com/marianfoo) [`arc-1`](https://github.com/marianfoo/arc-1) as reference architecture. See [docs/PREDECESSOR.md](docs/PREDECESSOR.md) for the project's lineage.
 
 ## License
 
