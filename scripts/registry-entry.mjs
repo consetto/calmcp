@@ -46,14 +46,15 @@ if (mcpName !== undefined) {
     version,
     runtimeHint: 'npx',
     transport: { type: 'stdio' },
+    // None is required: without them calmcp uses the key `npx -y calmcp setup` saved.
     environmentVariables: [
-      variable('CALM_TENANT', 'Cloud ALM tenant subdomain', { isRequired: true }),
-      variable('CALM_REGION', 'Cloud ALM region, e.g. eu10', { isRequired: true }),
-      variable('CALM_CLIENT_ID', 'Client id of the SAP Cloud ALM API service key', { isRequired: true }),
-      variable('CALM_CLIENT_SECRET', 'Client secret of the SAP Cloud ALM API service key', {
-        isRequired: true,
-        isSecret: true,
+      variable('CALM_SERVICE_KEY', 'Path of the SAP Cloud ALM API service key file; empty after `npx -y calmcp setup`', {
+        format: 'filepath',
       }),
+      variable('CALM_TENANT', 'Cloud ALM tenant subdomain, instead of a service key file'),
+      variable('CALM_REGION', 'Cloud ALM region, e.g. eu10'),
+      variable('CALM_CLIENT_ID', 'Client id of the SAP Cloud ALM API service key'),
+      variable('CALM_CLIENT_SECRET', 'Client secret of the SAP Cloud ALM API service key', { isSecret: true }),
       variable('CALM_WRITE_ENABLED', 'true lets the assistant create objects and links (never changes or deletes)', {
         format: 'boolean',
         default: 'false',

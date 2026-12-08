@@ -4,8 +4,10 @@
 // SAP BTP Cloud Foundry. On BTP the API host and OAuth token are normally supplied by a bound
 // Destination instead of these variables (see `auth/`).
 
+import { existsSync } from 'node:fs';
 import { ConnectionConfig, type ConnectionValues } from './client/connection.js';
 import { ConfigError } from './errors.js';
+import { readServiceKey, SERVICE_KEY_ENV, type ServiceKeyValues } from './serviceKey.js';
 import { redirectPatterns } from './transport/redirects.js';
 
 /**
@@ -54,8 +56,12 @@ export class Config extends ConnectionConfig {
   readonly writeEnabled: boolean;
   readonly updateEnabled: boolean;
 
-  constructor(values: ConfigValues) {
+  /** Where the connection settings came from, for `calmcp doctor`; never a secret. */
+  readonly source: string;
+
+  constructor(values: ConfigValues, source = 'environment variables') {
     super(values);
+    this.source = source;
     this.debug = values.debug;
     this.maxResponseBytes = values.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES;
     this.writeEnabled = values.writeEnabled ?? false;
@@ -74,16 +80,17 @@ export class Config extends ConnectionConfig {
    * @returns A validated {@link Config}.
    * @throws {ConfigError} If a required field is missing or a value is invalid.
    */
-  static fromEnv(env: NodeJS.ProcessEnv = process.env): Config {
+  static fromEnv(env: NodeJS.ProcessEnv = process.env, options: FromEnvOptions = {}): Config {
     const sandbox = parseBool(env, 'CALM_SANDBOX');
+    const { key, source } = connectionSource(env, sandbox, options.savedKeyPath);
     const values: ConfigValues = {
       sandbox,
       apiKey: env.CALM_API_KEY?.trim() || undefined,
-      tenant: env.CALM_TENANT?.trim() || undefined,
-      region: env.CALM_REGION?.trim() || undefined,
-      authRegion: env.CALM_AUTH_REGION?.trim() || undefined,
-      clientId: env.CALM_CLIENT_ID?.trim() || undefined,
-      clientSecret: env.CALM_CLIENT_SECRET?.trim() || undefined,
+      tenant: key?.tenant ?? (env.CALM_TENANT?.trim() || undefined),
+      region: key?.region ?? (env.CALM_REGION?.trim() || undefined),
+      authRegion: key?.authRegion ?? (env.CALM_AUTH_REGION?.trim() || undefined),
+      clientId: key?.clientId ?? (env.CALM_CLIENT_ID?.trim() || undefined),
+      clientSecret: key?.clientSecret ?? (env.CALM_CLIENT_SECRET?.trim() || undefined),
       debug: parseBool(env, 'CALM_DEBUG'),
       // A timeout of 0 would end every request at once; one beyond 10 minutes outlasts any client.
       timeoutSeconds: parseNumber(env, 'CALM_TIMEOUT_SECONDS', 30, { min: 1, max: 600 }),
@@ -101,10 +108,67 @@ export class Config extends ConnectionConfig {
       updateEnabled: parseBool(env, 'CALM_UPDATE_ENABLED'),
     };
 
-    const config = new Config(values);
+    if (source === 'none') {
+      throw ConfigError.invalid(
+        'no Cloud ALM connection is configured. Run `npx -y calmcp setup` to save a service key, ' +
+          'or set CALM_SERVICE_KEY, or CALM_TENANT, CALM_REGION, CALM_CLIENT_ID and CALM_CLIENT_SECRET',
+      );
+    }
+    const config = new Config(values, source);
     config.validate();
     return config;
   }
+}
+
+/** Options of {@link Config.fromEnv}. */
+export interface FromEnvOptions {
+  /**
+   * The key `calmcp setup` saved, read when nothing else configures the connection. Only the CLI
+   * entry passes it, so a test or an embedding host never picks up a key from the home directory.
+   */
+  savedKeyPath?: string;
+}
+
+/** Variables that configure the connection themselves; a service key cannot be combined with them. */
+const CONNECTION_VARIABLES = [
+  'CALM_TENANT',
+  'CALM_REGION',
+  'CALM_AUTH_REGION',
+  'CALM_CLIENT_ID',
+  'CALM_CLIENT_SECRET',
+  'CALM_DESTINATION_NAME',
+] as const;
+
+/**
+ * Where the connection comes from. `CALM_SERVICE_KEY` names a key file and excludes every other
+ * connection setting: two sources would leave it open which one calmcp uses. The saved key is the
+ * fallback when nothing is configured, so a client entry of plain `npx -y calmcp` works after setup.
+ */
+function connectionSource(
+  env: NodeJS.ProcessEnv,
+  sandbox: boolean,
+  savedKeyPath: string | undefined,
+): { key?: ServiceKeyValues; source: string } {
+  const configured = CONNECTION_VARIABLES.filter((name) => setValue(env, name) !== undefined);
+  const keyFile = setValue(env, SERVICE_KEY_ENV);
+  if (keyFile !== undefined) {
+    const clash = sandbox ? [...configured, 'CALM_SANDBOX'] : configured;
+    if (clash.length > 0) {
+      throw ConfigError.invalid(
+        `${SERVICE_KEY_ENV} cannot be combined with ${clash.join(', ')}: unset one of the two`,
+      );
+    }
+    return { key: readServiceKey(keyFile), source: `service key ${keyFile} (${SERVICE_KEY_ENV})` };
+  }
+  if (sandbox) return { source: 'sandbox (CALM_SANDBOX)' };
+  if (setValue(env, 'CALM_DESTINATION_NAME') !== undefined) {
+    return { source: 'BTP destination (CALM_DESTINATION_NAME)' };
+  }
+  if (configured.length > 0) return { source: 'environment variables' };
+  if (savedKeyPath !== undefined && existsSync(savedKeyPath)) {
+    return { key: readServiceKey(savedKeyPath), source: `saved service key ${savedKeyPath}` };
+  }
+  return { source: savedKeyPath === undefined ? 'environment variables' : 'none' };
 }
 
 /**

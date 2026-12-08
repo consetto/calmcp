@@ -57,11 +57,12 @@ describe('a .env in the working directory', () => {
   it('is pointed to when the server cannot start without it', () => {
     const run = spawnSync('node', [SERVER], {
       cwd: dir,
-      env: { PATH: process.env.PATH ?? '' },
+      // An empty configuration directory, so a key `calmcp setup` saved on this machine is not used.
+      env: { PATH: process.env.PATH ?? '', CALM_CONFIG_DIR: dir },
       encoding: 'utf8',
     });
     expect(run.status).toBe(1);
-    expect(run.stderr).toContain('Missing required field');
+    expect(run.stderr).toContain('no Cloud ALM connection is configured');
     expect(run.stderr).toContain('--dotenv');
   });
 

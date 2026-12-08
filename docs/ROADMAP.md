@@ -17,13 +17,11 @@ narrow what it partly does, and remove what it completes. Link the PR or analysi
 ## Reach
 
 From the comparison with DidroAI/cloud-alm-mcp-server of 2026-12-08: what makes it easier to find,
-install and try calmcp, and to get an answer in one step. Done: the MCP Registry entry and the npm
-package `calmcp` (`.github/workflows/publish.yml`).
+install and try calmcp, and to get an answer in one step. Done: the MCP Registry entry, the npm
+package `calmcp` (`.github/workflows/publish.yml`), and `calmcp setup` and `calmcp doctor`.
 
-- **`calmcp setup` and `calmcp doctor`**: ask for the service key, check token, scopes and one
-  read, write the client configs; `doctor` names the step that fails. With them, Cursor and VS
-  Code install buttons in the README (a button cannot carry the secret, so it needs a key that
-  `setup` saved).
+- **`setup` for more clients**: Windsurf, Zed, Gemini CLI, Claude Code project scope. Today it
+  knows Claude Code, Codex, Cursor, Claude Desktop and VS Code.
 - **A demo without credentials** on a made-up tenant, beyond the sandbox (which still needs a hub
   API key). Also lets directories such as Glama start and score the server.
 - **Workflows as MCP prompts**: project status, trace a requirement, test gaps, test readiness,
