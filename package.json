@@ -33,10 +33,14 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "!dist/**/*.map"
   ],
+  "mcpName": "io.github.consetto/calmcp",
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "prepack": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && npm run build",
+    "test:npm": "node scripts/smoke-npm.mjs",
     "build:mcpb": "npm run build && node scripts/build-mcpb.mjs",
     "build:client": "node scripts/build-client.mjs",
     "test:client": "node scripts/build-client.mjs --smoke",
