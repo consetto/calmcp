@@ -21,7 +21,8 @@ if (!bundle) {
   process.exit(2);
 }
 
-const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+const { version, mcpName } = JSON.parse(readFileSync('package.json', 'utf8'));
+const name = 'io.github.consetto/calmcp';
 const expected = `calmcp-${version}.mcpb`;
 if (basename(bundle) !== expected) {
   console.error(`bundle ${basename(bundle)} does not match package.json version (${expected})`);
@@ -32,15 +33,49 @@ if (basename(bundle) !== expected) {
 const description = 'SAP Cloud ALM MCP server: tasks, defects, features, tests, analytics. Read-only by default.';
 if (description.length > 100) throw new Error(`description is ${description.length} characters`);
 
+// The npm package `calmcp`, from the version whose package.json names this entry in `mcpName`
+// (the registry checks it on npm). Earlier versions are listed with the bundle only.
+const npm = [];
+if (mcpName !== undefined) {
+  if (mcpName !== name) throw new Error(`package.json mcpName is ${mcpName}, expected ${name}`);
+  const variable = (envName, description, extra = {}) => ({ name: envName, description, ...extra });
+  npm.push({
+    registryType: 'npm',
+    registryBaseUrl: 'https://registry.npmjs.org',
+    identifier: 'calmcp',
+    version,
+    runtimeHint: 'npx',
+    transport: { type: 'stdio' },
+    environmentVariables: [
+      variable('CALM_TENANT', 'Cloud ALM tenant subdomain', { isRequired: true }),
+      variable('CALM_REGION', 'Cloud ALM region, e.g. eu10', { isRequired: true }),
+      variable('CALM_CLIENT_ID', 'Client id of the SAP Cloud ALM API service key', { isRequired: true }),
+      variable('CALM_CLIENT_SECRET', 'Client secret of the SAP Cloud ALM API service key', {
+        isRequired: true,
+        isSecret: true,
+      }),
+      variable('CALM_WRITE_ENABLED', 'true lets the assistant create objects and links (never changes or deletes)', {
+        format: 'boolean',
+        default: 'false',
+      }),
+      variable('CALM_UPDATE_ENABLED', 'true lets the assistant change fields of features and tags of tasks', {
+        format: 'boolean',
+        default: 'false',
+      }),
+    ],
+  });
+}
+
 const entry = {
   $schema: 'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json',
-  name: 'io.github.consetto/calmcp',
+  name,
   title: 'calmcp: SAP Cloud ALM',
   description,
   version,
   websiteUrl: 'https://github.com/consetto/calmcp#readme',
   repository: { url: 'https://github.com/consetto/calmcp', source: 'github' },
   packages: [
+    ...npm,
     {
       registryType: 'mcpb',
       identifier: `https://github.com/consetto/calmcp/releases/download/v${version}/${expected}`,
@@ -52,4 +87,4 @@ const entry = {
 };
 
 writeFileSync(out, `${JSON.stringify(entry, null, 2)}\n`);
-console.log(`${out}: ${entry.name} ${version}, sha256 ${entry.packages[0].fileSha256}`);
+console.log(`${out}: ${name} ${version}, ${entry.packages.map((p) => p.registryType).join(' and ')}`);

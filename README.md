@@ -36,7 +36,7 @@ Ask, for example:
 | --- | --- |
 | Claude Desktop on your computer | Download `calmcp-<version>.mcpb` from the [latest release](https://github.com/consetto/calmcp/releases/latest), double-click it and enter your Cloud ALM service key details. [Details](#install-in-claude-desktop-one-click-mcpb) |
 | To try it without a tenant | Use the free SAP Business Accelerator Hub sandbox: `CALM_SANDBOX=true` and your hub API key. [Configuration](#configuration) |
-| Another local MCP client | Build it and run it over stdio. [Run over stdio](#run-over-stdio-local-mcp-clients) |
+| Claude Code, Codex, Cursor, VS Code or another local MCP client | Run it with `npx -y calmcp` and your service key details. [Install with npx](#install-with-npx-any-local-mcp-client) |
 | Your team, claude.ai or Copilot Studio | Deploy it to SAP BTP Cloud Foundry; every user signs in with their BTP user. [Deploy](#deploy-to-sap-btp-cloud-foundry), [Copilot Studio](docs/copilot-studio.md) |
 
 ## Tools
@@ -513,6 +513,78 @@ access control lists.
 Grant only what the deployment should expose: every caller of calmcp sees what these scopes allow.
 The write scopes are listed under [Write access](#write-access-opt-in). The full scope list is in
 SAP's *API Guide for SAP Cloud ALM*, section "API Scopes".
+
+## Install with npx (any local MCP client)
+
+calmcp is on npm as [`calmcp`](https://www.npmjs.com/package/calmcp) and needs
+[Node.js 22](https://nodejs.org) or later. The client starts it with `npx -y calmcp` and passes
+the connection in the environment: tenant subdomain and region of your Cloud ALM tenant, and the
+client id and secret of a service key of the *SAP Cloud ALM API* service instance (see
+[Cloud ALM API scopes](#cloud-alm-api-scopes)). Add `CALM_WRITE_ENABLED` or `CALM_UPDATE_ENABLED`
+only if the assistant may create or change objects.
+
+**Claude Code**
+
+```bash
+claude mcp add calmcp \
+  -e CALM_TENANT=<tenant> -e CALM_REGION=<region> \
+  -e CALM_CLIENT_ID=<client id> -e CALM_CLIENT_SECRET=<client secret> \
+  -- npx -y calmcp
+```
+
+**Codex**
+
+```bash
+codex mcp add calmcp \
+  --env CALM_TENANT=<tenant> --env CALM_REGION=<region> \
+  --env CALM_CLIENT_ID=<client id> --env CALM_CLIENT_SECRET=<client secret> \
+  -- npx -y calmcp
+```
+
+**Cursor** (`~/.cursor/mcp.json`), **Claude Desktop** (`claude_desktop_config.json`) and others:
+
+```json
+{
+  "mcpServers": {
+    "calmcp": {
+      "command": "npx",
+      "args": ["-y", "calmcp"],
+      "env": {
+        "CALM_TENANT": "<tenant>",
+        "CALM_REGION": "<region>",
+        "CALM_CLIENT_ID": "<client id>",
+        "CALM_CLIENT_SECRET": "<client secret>"
+      }
+    }
+  }
+}
+```
+
+**VS Code** (`.vscode/mcp.json`; VS Code asks for the secret and keeps it out of the file):
+
+```json
+{
+  "inputs": [
+    { "id": "calm-secret", "type": "promptString", "description": "Cloud ALM client secret", "password": true }
+  ],
+  "servers": {
+    "calmcp": {
+      "command": "npx",
+      "args": ["-y", "calmcp"],
+      "env": {
+        "CALM_TENANT": "<tenant>",
+        "CALM_REGION": "<region>",
+        "CALM_CLIENT_ID": "<client id>",
+        "CALM_CLIENT_SECRET": "${input:calm-secret}"
+      }
+    }
+  }
+}
+```
+
+To try calmcp without a tenant, set `CALM_SANDBOX=true` and `CALM_API_KEY=<your SAP Business
+Accelerator Hub API key>` instead of the four connection variables. `npx -y calmcp@<version>` pins
+a version; without one, npx asks npm for the newest version at each start.
 
 ## Install in Claude Desktop: one-click (`.mcpb`)
 
