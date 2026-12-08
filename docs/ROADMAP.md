@@ -14,6 +14,28 @@ narrow what it partly does, and remove what it completes. Link the PR or analysi
 - **Display ids in `calm_get` for documents, process nodes and test cases**, with the lookup
   `calm_create` already uses (only features take one today).
 
+## Reach
+
+From the comparison with DidroAI/cloud-alm-mcp-server of 2026-12-08: what makes it easier to find,
+install and try calmcp, and to get an answer in one step. The MCP Registry entry is done
+(`.github/workflows/registry.yml`).
+
+- **npm package `calmcp`**, so `npx -y calmcp` works in every client config, with the Cursor and
+  VS Code install buttons in the README. Then an npm entry next to the bundle in the registry
+  (`mcpName` in `package.json`).
+- **`calmcp setup` and `calmcp doctor`**: ask for the service key, check token, scopes and one
+  read, write the client configs; `doctor` names the step that fails.
+- **A demo without credentials** on a made-up tenant, beyond the sandbox (which still needs a hub
+  API key). Also lets directories such as Glama start and score the server.
+- **Workflows as MCP prompts**: project status, trace a requirement, test gaps, test readiness,
+  built from the recipes. They cost no tool budget.
+- **Plain-word statuses** next to the codes (`open`, `retest`) in task output and filters, and
+  **links to the Cloud ALM UI** on records.
+- **An eval set**: a fixed list of questions run against the own tenant before a release.
+- **Outside the repository**: GitHub topics and social preview, the Glama listing (its text still
+  says read-only), PulseMCP, Smithery, awesome-mcp-servers, marianfoo/sap-ai-mcp-servers, a
+  pointer from the archived Rust predecessor, an SAP Community post.
+
 ## Architecture
 
 From the architecture review of 2026-11-05, in the order proposed.
@@ -159,7 +181,6 @@ From the security review of 2026-11-11 (fixed there: #72, #73, #74):
 
 ## Smaller
 
-- The recipes as MCP prompts, so clients can offer them as slash commands.
 - `structuredContent` with an `outputSchema` for count and group-by results.
 - A coverage floor in `vitest.config.ts`.
 - Read the server version from `package.json` instead of syncing it into `src/server.ts`.
