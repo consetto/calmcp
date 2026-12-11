@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Smoke-test the npm package `calmcp`: pack it (prepack builds dist/ from scratch, so no file of
+// Smoke-test the npm package `@consetto/calmcp`: pack it (prepack builds dist/ from scratch, so no file of
 // a deleted source survives), check what the tarball holds, install it into an empty directory
 // outside the repo with production dependencies only, and start its `calmcp` binary the way
-// `npx -y calmcp` does. It must answer `tools/list` with the four read tools. Catches a file
+// `npx -y @consetto/calmcp` does. It must answer `tools/list` with the four read tools. Catches a file
 // missing from `files`, a runtime dependency declared as a dev dependency, a lost shebang and a
 // broken entry point before a release reaches npm.
 //

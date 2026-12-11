@@ -1,6 +1,6 @@
 // The MCP clients `calmcp setup` can add calmcp to, and how `calmcp doctor` sees whether they have.
 //
-// Every entry is the same: `npx -y calmcp`, with no settings. The connection comes from the key
+// Every entry is the same: `npx -y @consetto/calmcp`, with no settings. The connection comes from the key
 // setup saved, so no client configuration holds a secret. A client's own entry named calmcp is
 // never replaced, and a file setup cannot parse (VS Code and Cursor accept comments) is never
 // rewritten: the user gets the entry to add by hand instead.
@@ -11,7 +11,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 /** The command every client runs. */
-export const ENTRY = { command: 'npx', args: ['-y', 'calmcp'] } as const;
+export const ENTRY = { command: 'npx', args: ['-y', '@consetto/calmcp'] } as const;
 
 /** Where to look; injectable so tests run against a temporary home. */
 export interface ClientEnvironment {
@@ -173,7 +173,7 @@ const claudeCode: McpClient = {
 };
 
 const codexHome = (ctx: ClientEnvironment) => ctx.env.CODEX_HOME ?? join(ctx.home, '.codex');
-const codexToml = `[mcp_servers.calmcp]\ncommand = "npx"\nargs = ["-y", "calmcp"]\n`;
+const codexToml = `[mcp_servers.calmcp]\ncommand = "npx"\nargs = ["-y", "@consetto/calmcp"]\n`;
 
 const codex: McpClient = {
   id: 'codex',

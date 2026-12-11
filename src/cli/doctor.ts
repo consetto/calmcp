@@ -72,7 +72,7 @@ export async function runDoctor(
       configured === true
         ? `${client.name}: calmcp configured`
         : configured === false
-          ? `${client.name}: no calmcp entry; run npx -y calmcp setup`
+          ? `${client.name}: no calmcp entry; run npx -y @consetto/calmcp setup`
           : `${client.name}: its configuration could not be read`;
     printLines(io, [{ status: configured === true ? 'ok' : 'warn', text }]);
   }

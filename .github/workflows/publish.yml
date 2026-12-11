@@ -1,5 +1,5 @@
-# Publish each published calmcp release to npm (package `calmcp`) and list it in the official MCP
-# Registry (registry.modelcontextprotocol.io).
+# Publish each published calmcp release to npm (package `@consetto/calmcp`) and list it in the
+# official MCP Registry (registry.modelcontextprotocol.io).
 #
 # It runs when a release is published: release.yml leaves a draft, whose bundle is not public yet.
 # Releases of the Cloud ALM client (calm-client-v*) are not published here.
@@ -56,6 +56,7 @@ jobs:
         id: check
         run: |
           version="$(node -p "require('./package.json').version")"
+          name="$(node -p "require('./package.json').name")"
           if [ "v${version}" != "${TAG}" ]; then
             echo "::error::tag ${TAG} does not match package.json version ${version}"
             exit 1
@@ -63,8 +64,8 @@ jobs:
           if [ "$(node -p "require('./package.json').mcpName ?? ''")" = "" ]; then
             echo "::notice::${TAG} predates the npm package; only the registry entry is published"
             echo "publish=false" >> "$GITHUB_OUTPUT"
-          elif npm view "calmcp@${version}" version >/dev/null 2>&1; then
-            echo "::notice::calmcp@${version} is already on npm"
+          elif npm view "${name}@${version}" version >/dev/null 2>&1; then
+            echo "::notice::${name}@${version} is already on npm"
             echo "publish=false" >> "$GITHUB_OUTPUT"
           else
             echo "publish=true" >> "$GITHUB_OUTPUT"
@@ -84,7 +85,7 @@ jobs:
         if: steps.check.outputs.publish == 'true'
         with:
           name: npm-tarball
-          path: calmcp-*.tgz
+          path: consetto-calmcp-*.tgz
           if-no-files-found: error
           retention-days: 1
 
@@ -114,7 +115,7 @@ jobs:
 
       # No install, no scripts: the tarball is published as packed and tested.
       - name: Publish
-        run: npm publish calmcp-*.tgz --access public --provenance
+        run: npm publish consetto-calmcp-*.tgz --access public --provenance
 
   registry:
     needs: [pack, npm]
