@@ -4,17 +4,23 @@ calmcp follows [semantic versioning](https://semver.org) from 1.0 on; the README
 "Versioning and stability" says what counts as the public interface. Releases before 1.0 are
 described on the [GitHub releases page](https://github.com/consetto/calmcp/releases).
 
-## Unreleased
+## 1.3.2
+
+The Claude Desktop extension starts again.
 
 ### Fixed
 
+- The Claude Desktop extension did not start: Claude Desktop showed "Server disconnected"
+  ([#113](https://github.com/consetto/calmcp/issues/113)). Claude Desktop runs an extension with
+  the Node.js inside its Electron app, and the command-line parser then took the path of calmcp's
+  own script for an argument and stopped with "too many arguments". calmcp now always reads its
+  arguments the way Node.js passes them. Affected 1.2.0 and 1.3.1; started with `node` or `npx`,
+  calmcp was not affected.
 - On a Node.js older than 22.19, calmcp crashed at startup inside its HTTP library (undici 8 needs
-  zlib's zstd, which Node.js 22.15 added, and declares 22.19), and Claude Desktop showed only
-  "Server disconnected" ([#113](https://github.com/consetto/calmcp/issues/113)). Claude Desktop
-  runs an extension with a Node.js of its own, which can be that old. calmcp now checks the
-  version before loading anything else and says which one it needs and how to switch Claude
-  Desktop to the installed Node.js. The bundle declares `compatibility.runtimes.node: >=22.19.0`,
-  package.json `engines` says `>=22.19.0` instead of `>=22`, and `calmcp doctor` checks the same.
+  zlib's zstd, which Node.js 22.15 added, and declares 22.19) with a `TypeError` that did not say
+  why. calmcp now checks the version before loading anything else and names the one it needs. The
+  bundle declares `compatibility.runtimes.node: >=22.19.0`, package.json `engines` says
+  `>=22.19.0` instead of `>=22`, and `calmcp doctor` checks the same.
 
 ## 1.3.1
 

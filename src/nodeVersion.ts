@@ -1,7 +1,7 @@
 // The oldest Node.js calmcp runs on, checked by index.ts before anything else is loaded. This file
 // imports nothing: on an older Node.js, loading undici (the HTTP client under the MCP SDK and the
 // Cloud ALM client) throws a TypeError inside the library, and an MCP host shows only "Server
-// disconnected". Claude Desktop, for one, runs an extension with a Node.js of its own.
+// disconnected".
 
 /** What package.json `engines` and the bundle's `compatibility.runtimes.node` declare. */
 export const MIN_NODE_VERSION = '22.19.0';
@@ -28,7 +28,6 @@ export function nodeVersionProblem(version: string): string | undefined {
   if (works) return undefined;
   return (
     `calmcp needs Node.js ${MIN_NODE_VERSION} or later; this is Node.js ${version}. ` +
-    'Install a current Node.js from https://nodejs.org. In Claude Desktop, turn off ' +
-    '"Use Built-in Node.js for MCP" (Settings, Extensions, Advanced settings) to use it.'
+    'Install a current Node.js from https://nodejs.org.'
   );
 }
