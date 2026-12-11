@@ -4,7 +4,9 @@ calmcp follows [semantic versioning](https://semver.org) from 1.0 on; the README
 "Versioning and stability" says what counts as the public interface. Releases before 1.0 are
 described on the [GitHub releases page](https://github.com/consetto/calmcp/releases).
 
-## Unreleased
+## 1.3.2
+
+The Claude Desktop extension starts again.
 
 ### Fixed
 
