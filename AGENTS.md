@@ -21,7 +21,8 @@ to change it without breaking what models rely on.
 
 | Path | What lives there |
 | --- | --- |
-| `src/index.ts`, `src/server.ts` | CLI entry, transports, server assembly, instructions sent to clients, which tools a caller gets |
+| `src/index.ts`, `src/nodeVersion.ts` | Entry point: checks the Node.js version before anything else is loaded; imports nothing else |
+| `src/main.ts`, `src/server.ts` | CLI, transports, server assembly, instructions sent to clients, which tools a caller gets |
 | `src/transport/` | stdio and Streamable HTTP (auth, CORS, rate limit, OAuth redirect allowlist in `redirects.ts`) |
 | `src/client/` | The Cloud ALM client, also published as the package `@consetto/calm-client`: authentication, HTTP client per Cloud ALM service, OData query building, scope hints for 403, connection settings, errors, request budget. Stands on its own: no import from the rest of calmcp |
 | `src/auth/`, `src/calm/` | calmcp's side of the client: which authentication to use, calmcp's wording of refusals and hints |

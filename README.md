@@ -520,7 +520,7 @@ SAP's *API Guide for SAP Cloud ALM*, section "API Scopes".
 ## Install with npx (any local MCP client)
 
 calmcp is on npm as [`@consetto/calmcp`](https://www.npmjs.com/package/@consetto/calmcp) and needs
-[Node.js 22](https://nodejs.org) or later. You need a service key of the *SAP Cloud ALM API*
+[Node.js 22.19](https://nodejs.org) or later. You need a service key of the *SAP Cloud ALM API*
 service instance: the JSON file SAP BTP gives you when you create a service key for the instance
 (its scopes: [Cloud ALM API scopes](#cloud-alm-api-scopes)). Then run:
 
@@ -640,6 +640,12 @@ server packaged with its dependencies — calmcp has no native modules, so one b
 everywhere. It is **read-only** unless you switch on **Write Access** or **Update Access** in the extension
 settings (see [Write access](#write-access-opt-in) and [Update access](#update-access-opt-in)). For multi-user, HTTP, or BTP deployments, use the
 Docker image or deploy to Cloud Foundry instead (see below).
+
+**"Server disconnected" right after enabling:** calmcp needs Node.js 22.19 or later, and Claude
+Desktop runs extensions with a Node.js of its own, which can be older. Install a current Node.js
+from [nodejs.org](https://nodejs.org) and turn off **Use Built-in Node.js for MCP** under
+**Settings → Extensions → Advanced settings**. The extension's log (`mcp-server-calmcp.log` in
+Claude's log folder) names the Node.js version calmcp found.
 
 ### Build the bundle locally
 
