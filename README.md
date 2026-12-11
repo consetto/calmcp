@@ -641,12 +641,6 @@ everywhere. It is **read-only** unless you switch on **Write Access** or **Updat
 settings (see [Write access](#write-access-opt-in) and [Update access](#update-access-opt-in)). For multi-user, HTTP, or BTP deployments, use the
 Docker image or deploy to Cloud Foundry instead (see below).
 
-**"Server disconnected" right after enabling:** calmcp needs Node.js 22.19 or later, and Claude
-Desktop runs extensions with a Node.js of its own, which can be older. Install a current Node.js
-from [nodejs.org](https://nodejs.org) and turn off **Use Built-in Node.js for MCP** under
-**Settings → Extensions → Advanced settings**. The extension's log (`mcp-server-calmcp.log` in
-Claude's log folder) names the Node.js version calmcp found.
-
 ### Build the bundle locally
 
 ```bash

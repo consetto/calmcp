@@ -88,7 +88,10 @@ async function main(): Promise<void> {
     .action(async () => {
       process.exitCode = await runDoctor(terminalIo(false));
     });
-  await program.parseAsync();
+  // Always Node.js argument layout. Under Electron (Claude Desktop runs an extension with the Node.js
+  // of its app) commander would otherwise take argv[1], the path of this script, as an argument and
+  // stop with "too many arguments" (#113).
+  await program.parseAsync(process.argv, { from: 'node' });
 }
 
 /** Start the MCP server. */
