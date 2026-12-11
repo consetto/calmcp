@@ -87,6 +87,6 @@ and within the JSON Schema subset strict hosts (Copilot Studio, Gemini) accept.
   hand, not as the latest release.
 - A release is `npm version <x.y.z>` plus pushing the tag; the release workflow builds and attaches
   `calmcp-<version>.mcpb`. Every GitHub release needs that bundle. Publishing the release (not the
-  draft) publishes the npm package `calmcp` and lists it and the bundle in the official MCP
+  draft) publishes the npm package `@consetto/calmcp` and lists it and the bundle in the official MCP
   Registry (`.github/workflows/publish.yml`; npm trusted publishing is bound to that file name).
   What the npm package holds is checked by `npm run test:npm`.

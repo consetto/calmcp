@@ -4,20 +4,21 @@ calmcp follows [semantic versioning](https://semver.org) from 1.0 on; the README
 "Versioning and stability" says what counts as the public interface. Releases before 1.0 are
 described on the [GitHub releases page](https://github.com/consetto/calmcp/releases).
 
-## 1.3.0
+## 1.3.1
 
-calmcp is on npm and in the official MCP Registry, and sets itself up: `npx -y calmcp setup`.
-Existing configurations keep working unchanged.
+calmcp is on npm and in the official MCP Registry, and sets itself up: `npx -y @consetto/calmcp setup`.
+Existing configurations keep working unchanged. 1.3.0 was tagged but not released: npm refused
+the package name `calmcp` as too similar to an existing package.
 
 ### Added
 
-- **npm package `calmcp`**: any local MCP client starts calmcp with `npx -y calmcp`. Published
+- **npm package `@consetto/calmcp`**: any local MCP client starts calmcp with `npx -y @consetto/calmcp`. Published
   from GitHub Actions with npm trusted publishing and provenance.
 - **`calmcp setup`** checks a service key of the SAP Cloud ALM API instance (a token, its scopes,
   one read of the project list) and only then saves it, readable only by you, to
   `~/.config/calmcp/service-key.json` (`%APPDATA%\calmcp` on Windows, `CALM_CONFIG_DIR` to
   choose). It then adds calmcp to Claude Code, Codex, Cursor, Claude Desktop and VS Code as
-  `npx -y calmcp`, without settings, so no client configuration holds the secret. An entry named
+  `npx -y @consetto/calmcp`, without settings, so no client configuration holds the secret. An entry named
   calmcp that a client already has is kept, and a configuration file with comments is not
   rewritten. `--client` and `--no-input` for unattended runs.
 - **`calmcp doctor`** checks Node.js, where the connection comes from, token, scopes, one read

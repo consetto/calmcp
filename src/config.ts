@@ -110,7 +110,7 @@ export class Config extends ConnectionConfig {
 
     if (source === 'none') {
       throw ConfigError.invalid(
-        'no Cloud ALM connection is configured. Run `npx -y calmcp setup` to save a service key, ' +
+        'no Cloud ALM connection is configured. Run `npx -y @consetto/calmcp setup` to save a service key, ' +
           'or set CALM_SERVICE_KEY, or CALM_TENANT, CALM_REGION, CALM_CLIENT_ID and CALM_CLIENT_SECRET',
       );
     }
@@ -142,7 +142,7 @@ const CONNECTION_VARIABLES = [
 /**
  * Where the connection comes from. `CALM_SERVICE_KEY` names a key file and excludes every other
  * connection setting: two sources would leave it open which one calmcp uses. The saved key is the
- * fallback when nothing is configured, so a client entry of plain `npx -y calmcp` works after setup.
+ * fallback when nothing is configured, so a client entry of plain `npx -y @consetto/calmcp` works after setup.
  */
 function connectionSource(
   env: NodeJS.ProcessEnv,

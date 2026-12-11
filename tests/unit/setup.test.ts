@@ -205,7 +205,10 @@ describe('client configuration', () => {
     writeFileSync(file, JSON.stringify({ mcpServers: { other: { command: 'x' } }, theme: 'dark' }));
     expect(cursor?.configure(ctx).status).toBe('added');
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({
-      mcpServers: { other: { command: 'x' }, calmcp: { command: 'npx', args: ['-y', 'calmcp'] } },
+      mcpServers: {
+        other: { command: 'x' },
+        calmcp: { command: 'npx', args: ['-y', '@consetto/calmcp'] },
+      },
       theme: 'dark',
     });
     expect(cursor?.configured(ctx)).toBe(true);
@@ -240,7 +243,7 @@ describe('client configuration', () => {
     expect(codex?.configure(ctx).status).toBe('added');
     expect(codex?.configure(ctx).status).toBe('present');
     expect(readFileSync(file, 'utf8')).toBe(
-      'model = "x"\n\n[mcp_servers.calmcp]\ncommand = "npx"\nargs = ["-y", "calmcp"]\n',
+      'model = "x"\n\n[mcp_servers.calmcp]\ncommand = "npx"\nargs = ["-y", "@consetto/calmcp"]\n',
     );
   });
 });

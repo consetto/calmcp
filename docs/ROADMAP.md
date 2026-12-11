@@ -18,7 +18,7 @@ narrow what it partly does, and remove what it completes. Link the PR or analysi
 
 From the comparison with DidroAI/cloud-alm-mcp-server of 2026-12-08: what makes it easier to find,
 install and try calmcp, and to get an answer in one step. Done: the MCP Registry entry, the npm
-package `calmcp` (`.github/workflows/publish.yml`), and `calmcp setup` and `calmcp doctor`.
+package `@consetto/calmcp` (`.github/workflows/publish.yml`), and `calmcp setup` and `calmcp doctor`.
 
 - **`setup` for more clients**: Windsurf, Zed, Gemini CLI, Claude Code project scope. Today it
   knows Claude Code, Codex, Cursor, Claude Desktop and VS Code.

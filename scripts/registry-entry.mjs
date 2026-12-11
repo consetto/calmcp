@@ -21,7 +21,7 @@ if (!bundle) {
   process.exit(2);
 }
 
-const { version, mcpName } = JSON.parse(readFileSync('package.json', 'utf8'));
+const { name: pkgName, version, mcpName } = JSON.parse(readFileSync('package.json', 'utf8'));
 const name = 'io.github.consetto/calmcp';
 const expected = `calmcp-${version}.mcpb`;
 if (basename(bundle) !== expected) {
@@ -33,8 +33,9 @@ if (basename(bundle) !== expected) {
 const description = 'SAP Cloud ALM MCP server: tasks, defects, features, tests, analytics. Read-only by default.';
 if (description.length > 100) throw new Error(`description is ${description.length} characters`);
 
-// The npm package `calmcp`, from the version whose package.json names this entry in `mcpName`
-// (the registry checks it on npm). Earlier versions are listed with the bundle only.
+// The npm package named in package.json (`@consetto/calmcp`), from the version whose package.json
+// names this entry in `mcpName` (the registry checks it on npm). Earlier versions are listed with
+// the bundle only. v1.3.0 carried the name `calmcp`, which npm refused; it has no release.
 const npm = [];
 if (mcpName !== undefined) {
   if (mcpName !== name) throw new Error(`package.json mcpName is ${mcpName}, expected ${name}`);
@@ -42,13 +43,13 @@ if (mcpName !== undefined) {
   npm.push({
     registryType: 'npm',
     registryBaseUrl: 'https://registry.npmjs.org',
-    identifier: 'calmcp',
+    identifier: pkgName,
     version,
     runtimeHint: 'npx',
     transport: { type: 'stdio' },
-    // None is required: without them calmcp uses the key `npx -y calmcp setup` saved.
+    // None is required: without them calmcp uses the key `npx -y @consetto/calmcp setup` saved.
     environmentVariables: [
-      variable('CALM_SERVICE_KEY', 'Path of the SAP Cloud ALM API service key file; empty after `npx -y calmcp setup`', {
+      variable('CALM_SERVICE_KEY', 'Path of the SAP Cloud ALM API service key file; empty after `npx -y @consetto/calmcp setup`', {
         format: 'filepath',
       }),
       variable('CALM_TENANT', 'Cloud ALM tenant subdomain, instead of a service key file'),

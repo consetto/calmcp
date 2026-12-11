@@ -104,7 +104,7 @@ export async function runSetup(
   for (const client of done) io.print(`  ${client.name}: ${client.restart}`);
   if (chosen.length === 0) {
     io.print(
-      '  Add calmcp to your MCP client as the command `npx -y calmcp`; it reads the saved key.',
+      '  Add calmcp to your MCP client as the command `npx -y @consetto/calmcp`; it reads the saved key.',
     );
   }
   io.print('  Then ask: "Which Cloud ALM projects can I access?"');
@@ -113,7 +113,7 @@ export async function runSetup(
       "the client's calmcp entry (see the README, Write access).",
   );
   io.print(
-    '  `npx -y calmcp doctor` checks the setup again; run setup again after the key changes.',
+    '  `npx -y @consetto/calmcp doctor` checks the setup again; run setup again after the key changes.',
   );
   return 0;
 }
@@ -128,7 +128,7 @@ async function chooseKey(
   const candidates = keyCandidates(join(ctx.home, 'Downloads'));
   if (existsSync(saved)) candidates.push(saved);
   if (!io.ask) {
-    io.print('Name the service key file: npx -y calmcp setup <file>');
+    io.print('Name the service key file: npx -y @consetto/calmcp setup <file>');
     return undefined;
   }
   io.print(

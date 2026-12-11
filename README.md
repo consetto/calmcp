@@ -36,7 +36,7 @@ Ask, for example:
 | --- | --- |
 | Claude Desktop on your computer | Download `calmcp-<version>.mcpb` from the [latest release](https://github.com/consetto/calmcp/releases/latest), double-click it and enter your Cloud ALM service key details. [Details](#install-in-claude-desktop-one-click-mcpb) |
 | To try it without a tenant | Use the free SAP Business Accelerator Hub sandbox: `CALM_SANDBOX=true` and your hub API key. [Configuration](#configuration) |
-| Claude Code, Codex, Cursor, VS Code or another local MCP client | Run `npx -y calmcp setup` with the service key file from SAP BTP. [Install with npx](#install-with-npx-any-local-mcp-client) |
+| Claude Code, Codex, Cursor, VS Code or another local MCP client | Run `npx -y @consetto/calmcp setup` with the service key file from SAP BTP. [Install with npx](#install-with-npx-any-local-mcp-client) |
 | Your team, claude.ai or Copilot Studio | Deploy it to SAP BTP Cloud Foundry; every user signs in with their BTP user. [Deploy](#deploy-to-sap-btp-cloud-foundry), [Copilot Studio](docs/copilot-studio.md) |
 
 ## Tools
@@ -519,34 +519,34 @@ SAP's *API Guide for SAP Cloud ALM*, section "API Scopes".
 
 ## Install with npx (any local MCP client)
 
-calmcp is on npm as [`calmcp`](https://www.npmjs.com/package/calmcp) and needs
+calmcp is on npm as [`@consetto/calmcp`](https://www.npmjs.com/package/@consetto/calmcp) and needs
 [Node.js 22](https://nodejs.org) or later. You need a service key of the *SAP Cloud ALM API*
 service instance: the JSON file SAP BTP gives you when you create a service key for the instance
 (its scopes: [Cloud ALM API scopes](#cloud-alm-api-scopes)). Then run:
 
 ```bash
-npx -y calmcp setup
+npx -y @consetto/calmcp setup
 ```
 
 `setup` asks for the key file (it offers service keys downloaded in the last two weeks), checks it
 against Cloud ALM (a token, its scopes, one read of the project list) and only then saves it,
 readable only by you, in `~/.config/calmcp/service-key.json` (`%APPDATA%\calmcp` on Windows). It
 then offers to add calmcp to the MCP clients it finds: Claude Code, Codex, Cursor, Claude Desktop
-and VS Code. Each gets the same entry, `npx -y calmcp`, without settings: calmcp reads the saved
+and VS Code. Each gets the same entry, `npx -y @consetto/calmcp`, without settings: calmcp reads the saved
 key, so no client configuration holds the secret. An entry named calmcp that a client already has
 is left as it is, and a configuration file with comments is not rewritten: setup prints the entry
 to add instead.
 
 ```bash
-npx -y calmcp setup ~/Downloads/key.json --client claude-code,cursor   # ask nothing
-npx -y calmcp doctor   # Node.js, the saved key, token, scopes, one read, which clients have calmcp
+npx -y @consetto/calmcp setup ~/Downloads/key.json --client claude-code,cursor   # ask nothing
+npx -y @consetto/calmcp doctor   # Node.js, the saved key, token, scopes, one read, which clients have calmcp
 ```
 
 Run `setup` again after the key changes. After it saved the key, these buttons add calmcp to
 Cursor and VS Code:
 
-[![Install in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=calmcp&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImNhbG1jcCJdfQ==)
-[![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_calmcp-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522calmcp%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522calmcp%2522%255D%257D)
+[![Install in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=calmcp&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBjb25zZXR0by9jYWxtY3AiXX0=)
+[![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_calmcp-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522calmcp%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540consetto%252Fcalmcp%2522%255D%257D)
 
 calmcp stays read-only. Add `CALM_WRITE_ENABLED` or `CALM_UPDATE_ENABLED` to a client's calmcp
 entry only if the assistant there may create or change objects.
@@ -563,7 +563,7 @@ client id and secret from the service key.
 claude mcp add calmcp \
   -e CALM_TENANT=<tenant> -e CALM_REGION=<region> \
   -e CALM_CLIENT_ID=<client id> -e CALM_CLIENT_SECRET=<client secret> \
-  -- npx -y calmcp
+  -- npx -y @consetto/calmcp
 ```
 
 **Codex**
@@ -572,7 +572,7 @@ claude mcp add calmcp \
 codex mcp add calmcp \
   --env CALM_TENANT=<tenant> --env CALM_REGION=<region> \
   --env CALM_CLIENT_ID=<client id> --env CALM_CLIENT_SECRET=<client secret> \
-  -- npx -y calmcp
+  -- npx -y @consetto/calmcp
 ```
 
 **Cursor** (`~/.cursor/mcp.json`), **Claude Desktop** (`claude_desktop_config.json`) and others:
@@ -582,7 +582,7 @@ codex mcp add calmcp \
   "mcpServers": {
     "calmcp": {
       "command": "npx",
-      "args": ["-y", "calmcp"],
+      "args": ["-y", "@consetto/calmcp"],
       "env": {
         "CALM_TENANT": "<tenant>",
         "CALM_REGION": "<region>",
@@ -604,7 +604,7 @@ codex mcp add calmcp \
   "servers": {
     "calmcp": {
       "command": "npx",
-      "args": ["-y", "calmcp"],
+      "args": ["-y", "@consetto/calmcp"],
       "env": {
         "CALM_TENANT": "<tenant>",
         "CALM_REGION": "<region>",
@@ -617,7 +617,7 @@ codex mcp add calmcp \
 ```
 
 To try calmcp without a tenant, set `CALM_SANDBOX=true` and `CALM_API_KEY=<your SAP Business
-Accelerator Hub API key>` instead of the four connection variables. `npx -y calmcp@<version>` pins
+Accelerator Hub API key>` instead of the four connection variables. `npx -y @consetto/calmcp@<version>` pins
 a version; without one, npx asks npm for the newest version at each start.
 
 ## Install in Claude Desktop: one-click (`.mcpb`)

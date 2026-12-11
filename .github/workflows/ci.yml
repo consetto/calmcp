@@ -78,7 +78,7 @@ jobs:
         run: npm run test:client
 
       # calmcp itself is published to npm. This packs it, checks which files it holds, installs it
-      # with production dependencies only and starts its binary like `npx -y calmcp`.
+      # with production dependencies only and starts its binary like `npx -y @consetto/calmcp`.
       - name: Pack calmcp and start the installed binary
         run: npm run test:npm
 
