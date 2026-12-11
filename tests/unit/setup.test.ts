@@ -347,10 +347,19 @@ describe('runSetup', () => {
       .intercept({ path: '/api/calm-projects/v1/projects', method: 'GET' })
       .reply(403, {});
     const out = io();
-    expect(await runDoctor(out, ctx, '22.12.0')).toBe(1);
+    expect(await runDoctor(out, ctx, '22.19.0')).toBe(1);
     const text = out.lines.join('\n');
+    expect(text).toContain('✓ Node.js 22.19.0');
     expect(text).toContain('connection from saved service key');
     expect(text).toMatch(/✗ reading the project list/);
     expect(text).toContain('Cursor: no calmcp entry');
+  });
+
+  it('doctor fails on a Node.js that cannot load calmcp', async () => {
+    const out = io();
+    expect(await runDoctor(out, fakeHome(), '22.14.0')).toBe(1);
+    expect(out.lines.join('\n')).toContain(
+      '✗ calmcp needs Node.js 22.19.0 or later; this is Node.js 22.14.0',
+    );
   });
 });

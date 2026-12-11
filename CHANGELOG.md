@@ -4,6 +4,18 @@ calmcp follows [semantic versioning](https://semver.org) from 1.0 on; the README
 "Versioning and stability" says what counts as the public interface. Releases before 1.0 are
 described on the [GitHub releases page](https://github.com/consetto/calmcp/releases).
 
+## Unreleased
+
+### Fixed
+
+- On a Node.js older than 22.19, calmcp crashed at startup inside its HTTP library (undici 8 needs
+  zlib's zstd, which Node.js 22.15 added, and declares 22.19), and Claude Desktop showed only
+  "Server disconnected" ([#113](https://github.com/consetto/calmcp/issues/113)). Claude Desktop
+  runs an extension with a Node.js of its own, which can be that old. calmcp now checks the
+  version before loading anything else and says which one it needs and how to switch Claude
+  Desktop to the installed Node.js. The bundle declares `compatibility.runtimes.node: >=22.19.0`,
+  package.json `engines` says `>=22.19.0` instead of `>=22`, and `calmcp doctor` checks the same.
+
 ## 1.3.1
 
 calmcp is on npm and in the official MCP Registry, and sets itself up: `npx -y @consetto/calmcp setup`.

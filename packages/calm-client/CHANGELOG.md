@@ -3,6 +3,11 @@
 The client has its own version, independent of calmcp's. Before 1.0 a minor version may change the
 interface.
 
+## Unreleased
+
+- `engines` says Node.js `>=22.19.0` instead of `>=22`: undici 8, which the client uses, needs it and
+  fails to load on 22.14 and older.
+
 ## 0.1.0
 
 The first version: the client calmcp is built on, packed for other projects.

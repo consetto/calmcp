@@ -10,6 +10,11 @@
     "name": "consetto",
     "url": "https://github.com/consetto"
   },
+  "compatibility": {
+    "runtimes": {
+      "node": ">=22.19.0"
+    }
+  },
   "server": {
     "type": "node",
     "entry_point": "dist/index.js",

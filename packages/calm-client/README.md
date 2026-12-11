@@ -1,6 +1,6 @@
 # @consetto/calm-client
 
-A client for the SAP Cloud ALM APIs, for Node.js 22 and newer. It is the client
+A client for the SAP Cloud ALM APIs, for Node.js 22.19 and newer. It is the client
 [calmcp](https://github.com/consetto/calmcp) is built on, packed for other projects, so that what
 was learned about the behaviour of the Cloud ALM interfaces is kept in one place.
 

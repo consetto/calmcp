@@ -3,13 +3,11 @@
 
 import { existsSync, statSync } from 'node:fs';
 import { Config } from '../config.js';
+import { nodeVersionProblem } from '../nodeVersion.js';
 import { savedKeyPath } from '../serviceKey.js';
 import { type CheckLine, checkConnection } from './check.js';
 import { CLIENTS, type ClientEnvironment, systemEnvironment } from './clients.js';
 import { type Io, printLines } from './io.js';
-
-/** The oldest Node.js release calmcp supports (package.json engines). */
-const MIN_NODE_MAJOR = 22;
 
 /**
  * Run the checks.
@@ -22,11 +20,11 @@ export async function runDoctor(
   nodeVersion = process.versions.node,
 ): Promise<number> {
   const lines: CheckLine[] = [];
-  const major = Number(nodeVersion.split('.')[0]);
+  const nodeProblem = nodeVersionProblem(nodeVersion);
   lines.push(
-    major >= MIN_NODE_MAJOR
+    nodeProblem === undefined
       ? { status: 'ok', text: `Node.js ${nodeVersion}` }
-      : { status: 'fail', text: `Node.js ${nodeVersion}; calmcp needs ${MIN_NODE_MAJOR} or later` },
+      : { status: 'fail', text: nodeProblem },
   );
 
   const saved = savedKeyPath(ctx.env, ctx.platform, ctx.home);
