@@ -10,6 +10,7 @@ import {
   ANALYTICS_PROVIDER_REQUIREMENTS,
   ANALYTICS_PROVIDERS,
   RECIPES,
+  SPEC_ONLY_NOTE,
   TASK_PRIORITIES,
   TASK_STATUSES,
   TASK_SUB_STATUSES,
@@ -192,11 +193,16 @@ function describeProvider(name: string) {
     freshness: 'daily snapshot, so counts may differ from a live calm_list read',
     countExample: `calm_analytics({ provider: '${name}', count_only: true })`,
     breakdownExample: `calm_analytics({ provider: '${name}', group_by: '${breakdownField(name)}' })`,
-    ...(fields ?? {
-      fieldsUnknown:
-        'Field list not transcribed from the spec for this provider. Use group_by:"<field>" to ' +
-        'discover the values a field takes, and check the response keys for the field names.',
-    }),
+    ...(fields
+      ? {
+          ...fields,
+          ...(fields.specOnly ? { notes: [SPEC_ONLY_NOTE, ...(fields.notes ?? [])] } : {}),
+        }
+      : {
+          fieldsUnknown:
+            'The spec lists no fields for this provider. Use group_by:"<field>" to discover the ' +
+            'values a field takes, and check the response keys for the field names.',
+        }),
   };
 }
 
@@ -237,7 +243,11 @@ function fullCatalog(options: CalmResourcesOptions) {
         }
       : {}),
     analyticsProviders: ANALYTICS_PROVIDERS,
-    analyticsProviderFields: ANALYTICS_PROVIDER_FIELDS,
+    // Spec-only entries stay under their own topic: this answer goes to every client, and a field
+    // list nobody has checked is not worth its tokens here.
+    analyticsProviderFields: Object.fromEntries(
+      Object.entries(ANALYTICS_PROVIDER_FIELDS).filter(([, fields]) => !fields.specOnly),
+    ),
     analyticsProviderRequirements: ANALYTICS_PROVIDER_REQUIREMENTS,
     countingHint: COUNTING_HINT,
     codeLists: {

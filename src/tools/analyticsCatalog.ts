@@ -61,9 +61,31 @@ export interface ProviderFields {
    * tenant; for the rest, the count path compares against an unfiltered baseline.
    */
   ignoredFilters?: Record<string, string>;
+  /**
+   * True when the entry is transcribed from the spec and no filter was checked on a tenant (for
+   * want of data there). Such entries are left out of the full `calm_resources` catalogue, which
+   * every client reads, and carry {@link SPEC_ONLY_NOTE} under their own topic.
+   */
+  specOnly?: true;
   /** Provider-specific traps worth stating before a caller hits them. */
   notes?: string[];
 }
+
+/** What a caller should know about a field list taken from the spec alone. */
+export const SPEC_ONLY_NOTE =
+  'Transcribed from the API spec; no filter of this provider has been checked on a tenant. The ' +
+  'spec has been wrong before (it marks fields filterable that the service drops, and the other ' +
+  'way round). When a filtered count equals the unfiltered one, calmcp flags it ' +
+  '(filterVerified:false); group_by on the field is the reliable check.';
+
+/** Control properties every provider accepts in `$filter`. */
+const CONTROLS = ['period', 'resolution', 'timeZone', 'firstWeekDay', 'timestampFormat'];
+
+/**
+ * Time dimensions of the monitoring providers, spelled as responses carry them: the spec writes
+ * `dayOfweek`, `Hour` and `Minute`, but rows hold `dayOfWeek`, `hour` and `minute`.
+ */
+const TIME_DIMENSIONS = ['timestamp', 'date', 'week', 'dayOfWeek', 'hour', 'minute'];
 
 /**
  * What a provider's personal-data field needs, per SAP's API guide. The scope belongs to the Cloud
@@ -83,11 +105,11 @@ const RESTRICTED_PROJECTS_NOTE =
   'missing.';
 
 /**
- * Field catalogues for the analytics providers behind the common questions.
+ * Field catalogues for the analytics providers, from `YAML/CALM_ANALYTICS_ODATA.yaml`.
  *
- * Deliberately partial. A provider absent from this map has not been transcribed from the spec,
- * and `calm_resources` says so rather than inventing field names; `group_by` is the reliable way
- * to discover what an untranscribed provider actually returns.
+ * A provider absent from this map (ConfigurationItems) has no field list in the spec, and
+ * `calm_resources` says so rather than inventing field names; `group_by` is the reliable way to
+ * discover what it actually returns. Entries marked `specOnly` were not checked on a tenant.
  */
 export const ANALYTICS_PROVIDER_FIELDS: Record<string, ProviderFields> = {
   Tasks: {
@@ -323,7 +345,250 @@ export const ANALYTICS_PROVIDER_FIELDS: Record<string, ProviderFields> = {
         'buckets the aggregation of valueMax is not documented.',
     ],
   },
+  // Checked on a tenant (2026-12-13): eventType, serviceID, serviceId and serviceName are applied
+  // (an unknown value gives 0 rows); eventDescription is dropped.
+  StatusEvents: {
+    filterable: [
+      'eventName',
+      'eventSource',
+      'eventStatus',
+      'eventType',
+      'serviceID',
+      'serviceName',
+      'serviceType',
+      'type',
+      ...CONTROLS,
+    ],
+    dimensions: [
+      'eventDescription',
+      'eventStartTime',
+      'eventEndTime',
+      'serviceDescription',
+      ...TIME_DIMENSIONS,
+    ],
+    measures: ['counter', 'duration'],
+    ignoredFilters: {
+      eventDescription:
+        "Filter by eventName, eventType or eventStatus instead; group_by:'eventType' shows the " +
+        'values in use.',
+    },
+    notes: [
+      "One row per event and time bucket. select:'eventType,counter' makes the service count " +
+        'per type.',
+    ],
+  },
+  Jobs: {
+    specOnly: true,
+    filterable: ['serviceId', 'serviceType', 'jobType', 'jobId', ...CONTROLS],
+    dimensions: ['serviceName', 'serviceTypeLabel', 'jobTypeLabel', 'jobName', ...TIME_DIMENSIONS],
+    measures: [
+      'executions',
+      'success',
+      'warning',
+      'aborted',
+      'applicationWarning',
+      'applicationError',
+      'runTime',
+      'averageRunTime',
+    ],
+    notes: [
+      "Aborted jobs are a measure, not a status: select:'date,serviceName,jobName,aborted' " +
+        'returns aborted runs per job and day. Filter a job by jobId; jobName is not filterable ' +
+        'in the spec.',
+    ],
+  },
+  Exceptions: {
+    specOnly: true,
+    filterable: ['serviceId', 'categoryId', 'useCase', ...CONTROLS],
+    dimensions: ['serviceName', 'serviceType', 'categoryName', ...TIME_DIMENSIONS],
+    measures: ['counter'],
+  },
+  Requests: {
+    specOnly: true,
+    filterable: ['serviceType', 'serviceId', 'requestType', 'request', ...CONTROLS],
+    dimensions: [
+      'serviceName',
+      'microService',
+      'os',
+      'browser',
+      'device',
+      'user',
+      ...TIME_DIMENSIONS,
+    ],
+    measures: [
+      'requests',
+      'users',
+      'responseTimeAvg',
+      'responseTimeSum',
+      'responseTimeMin',
+      'responseTimeMax',
+      'okStatus',
+      'warningStatus',
+      'criticalStatus',
+    ],
+    notes: [
+      '`user` is personal data: it needs the personal-data scope on the Cloud ALM API service ' +
+        'instance behind calmcp, and comes back empty without it.',
+    ],
+  },
+  MonitoringEvents: {
+    specOnly: true,
+    filterable: ['serviceType', 'serviceId', 'useCaseId', ...CONTROLS],
+    dimensions: ['serviceName', 'useCase', 'eventName', ...TIME_DIMENSIONS],
+    measures: [
+      'events',
+      'eventSituations',
+      'totalDuration',
+      'tickets',
+      'alerts',
+      'mails',
+      'chatMessages',
+      'operationFlows',
+    ],
+  },
+  Messages: {
+    specOnly: true,
+    filterable: [
+      'serviceType',
+      'serviceId',
+      'messageType',
+      'statusGroup',
+      'status',
+      'direction',
+      'selectionMode',
+      ...numbered('prop', '_v'),
+      ...CONTROLS,
+    ],
+    dimensions: ['serviceName', 'properties', ...numbered('prop', '_k'), ...TIME_DIMENSIONS],
+    measures: ['Count'],
+    notes: ['propNN_k holds the name of a message property, propNN_v its value (filterable).'],
+  },
+  ScenarioExecutions: {
+    specOnly: true,
+    filterable: ['businessServiceId', 'scenarioId', 'runnerId', ...CONTROLS],
+    dimensions: ['businessServiceName', 'scenarioName', 'runnerName', ...TIME_DIMENSIONS],
+    measures: [
+      'executions',
+      'availablePercent',
+      'availableSum',
+      'notAvailablePercent',
+      'notAvailableSum',
+      'availabilityNotRatedPercent',
+      'availabilityNotRatedSum',
+      'goodPerformancePercent',
+      'goodPerformanceSum',
+      'poorPerformancePercent',
+      'poorPerformanceSum',
+      'criticalPerformancePercent',
+      'criticalPerformanceSum',
+      'performanceNotRatedPercent',
+      'performanceNotRatedSum',
+      'responseTimeAvg',
+      'responseTimeMin',
+      'responseTimeMax',
+    ],
+  },
+  ServiceLevels: {
+    specOnly: true,
+    filterable: ['businessServiceId', ...CONTROLS],
+    dimensions: [
+      'businessServiceName',
+      'businessServiceDescription',
+      'sloTimeZone',
+      ...TIME_DIMENSIONS,
+    ],
+    measures: ['sla', 'slo'],
+  },
+  Projects: {
+    specOnly: true,
+    filterable: ['name', 'status', 'state', ...CONTROLS],
+    dimensions: ['projectGUID', 'timebox', 'timestamp', 'date', 'week', 'dayOfWeek'],
+    measures: [],
+    notes: [RESTRICTED_PROJECTS_NOTE],
+  },
+  Tests: {
+    specOnly: true,
+    filterable: [
+      'projectGUID',
+      'scope',
+      'type',
+      'status',
+      'testCaseId',
+      'testPlan',
+      'testPlanStatus',
+      'testerId',
+      'tag',
+      'priority',
+      ...CONTROLS,
+    ],
+    dimensions: [
+      'project',
+      'scopeName',
+      'testCaseName',
+      'process',
+      'testPlanStartDate',
+      'testPlanEndDate',
+      'timestamp',
+      'date',
+      'week',
+      'dayOfWeek',
+    ],
+    measures: [
+      'total',
+      'allActions',
+      'passedActions',
+      'failedActions',
+      'notExecutedActions',
+      'progress',
+    ],
+  },
+  QualityGates: {
+    specOnly: true,
+    filterable: [
+      'project',
+      'scope',
+      'qGateGUID',
+      'qGateID',
+      'status',
+      'processor',
+      'team',
+      'priority',
+      'phase',
+      'overDue',
+      'tag',
+      'checkListGuid',
+      'checkListUserType',
+      'checkListProcessor',
+      ...CONTROLS,
+    ],
+    dimensions: [
+      'projectName',
+      'scopeName',
+      'name',
+      'statusText',
+      'timeboxName',
+      'release',
+      'plannedCompDate',
+      'actualCompDate',
+      'checkListTitle',
+      'checkListStatusId',
+      'checkListPlannedCompDate',
+      'timestamp',
+      'date',
+      'week',
+      'dayOfWeek',
+    ],
+    measures: ['counter', 'checkListCounter'],
+  },
 };
+
+/** `prop01<suffix>` to `prop10<suffix>`, the numbered property fields of Messages. */
+function numbered(prefix: string, suffix: string): string[] {
+  return Array.from(
+    { length: 10 },
+    (_, i) => `${prefix}${String(i + 1).padStart(2, '0')}${suffix}`,
+  );
+}
 
 /**
  * What a provider insists on before it answers, observed on a tenant. Stated up front because the

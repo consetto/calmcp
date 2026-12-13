@@ -13,9 +13,10 @@ narrow what it partly does, and remove what it completes. Link the PR or analysi
 - **Several ids in one `calm_get`**, e.g. all features of a defect in one call.
 - **Display ids in `calm_get` for documents, process nodes and test cases**, with the lookup
   `calm_create` already uses (only features take one today).
-- **Field catalogues for the other analytics providers** (Requests, Jobs, Exceptions,
-  MonitoringEvents, ...), like Metrics got in issue #119: filterable fields from the spec, and
-  each filter the tenant drops refused up front.
+- **Check the spec-only analytics catalogues on a tenant with monitoring data** (Jobs, Exceptions,
+  Requests, MonitoringEvents, Messages, ScenarioExecutions, ServiceLevels, Projects, Tests,
+  QualityGates): which filters the service applies, and the measure names. Our tenant has no such
+  data. Refuse each dropped filter up front, as for Metrics and StatusEvents (issue #119).
 - **Usage per call** (tool, parameters, rows, response size; no content), asked for in issue #119.
   Open: who reads it, and whether the debug log is enough.
 
