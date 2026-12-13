@@ -190,13 +190,6 @@ and not fixed there (fixed: #123, #124, #125, #126). Roughly by weight within ea
 
 Security and writes:
 
-- **The Copilot Studio redirect pattern admits any connector.** The default
-  `https://global.consent.azure-apim.net/redirect/**` (`src/transport/redirects.ts`) is a host all
-  Power Platform tenants share, one path per connector. Anyone can register a client with their
-  own connector path, and the consent page shows the same host as the real one. Whether the
-  consent service stops the code exchange was not checked. Drop it from the defaults and let the
-  operator add the exact path through `CALM_OAUTH_REDIRECT_PATTERNS`; that breaks existing
-  Copilot Studio sign-ins until they do.
 - **Parallel `task_tags` calls lose an update.** Read, merge and write are not serialised per
   task: two calls adding different tags both read the old list, and the later write wins. A queue
   per task in the process; several instances and UI edits stay racy.
