@@ -15,6 +15,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { z } from 'zod';
 import type { CalmClients } from '../calm/index.js';
 import {
+  analyticsFilterProblem,
   COUNT_PERIOD,
   COUNT_RESOLUTION,
   controlValue,
@@ -43,6 +44,14 @@ const SNAPSHOT_NOTE =
 const TODAY_NOTE =
   "No period was given, so this covers the current day only (period 'C1D'). For events, metrics " +
   "and other time series pass period, e.g. 'L7D' or 'L4W', to count a longer window.";
+
+/** Caveat for a breakdown of a snapshot provider by time bucket. */
+const BUCKETS_NOTE =
+  'Each group is the count in one time bucket. total adds the buckets up, so it is not a number ' +
+  'of records.';
+
+/** Time dimensions: grouped by one of them, a count over several buckets stays one per bucket. */
+const TIME_DIMENSIONS = ['timestamp', 'date', 'week', 'dayOfWeek', 'hour', 'minute'];
 
 /** Arguments accepted by the `calm_analytics` tool. */
 export type CalmAnalyticsArgs = z.infer<z.ZodObject<typeof calmAnalyticsShape>>;
@@ -95,6 +104,26 @@ export async function handleCalmAnalytics(
     );
   }
 
+  // And one it would answer as another question: `ne` as `eq`, `or` across fields as `and`.
+  const problem = analyticsFilterProblem(args.filter);
+  if (problem) return errorResult(problem);
+
+  // A snapshot provider holds every record once per day. Counted over several days, each record
+  // counts once per bucket: 441 "entities" for 63 tasks over L1W on a tenant. Only a breakdown by
+  // a time dimension keeps the buckets apart.
+  const period = args.period ?? controlValue(args.filter, 'period');
+  const severalBuckets = period !== undefined && !/^[CL]1D$/i.test(period);
+  const snapshot = ANALYTICS_PROVIDER_FIELDS[args.provider]?.identity !== undefined;
+  const perBucket = parseFields(args.group_by ?? '').some((key) => TIME_DIMENSIONS.includes(key));
+  if (counting && snapshot && severalBuckets && !perBucket) {
+    return errorResult(
+      `${args.provider} is a daily snapshot: over period '${period}' every record would be ` +
+        'counted once per day or bucket, not once. Leave out period to count the latest ' +
+        "snapshot, or put a time dimension into group_by (e.g. group_by:'date') for the count " +
+        'per day.',
+    );
+  }
+
   try {
     // Counting pins the window so the row count equals the entity count; a plain query keeps the
     // service defaults unless the caller asked for a specific window.
@@ -125,10 +154,12 @@ export async function handleCalmAnalytics(
           groupBy: args.group_by,
           groupLimit: args.group_limit,
           note:
-            !ANALYTICS_PROVIDER_FIELDS[args.provider]?.identity &&
-            !(args.period ?? controlValue(args.filter, 'period'))
-              ? `${SNAPSHOT_NOTE} ${TODAY_NOTE}`
-              : SNAPSHOT_NOTE,
+            snapshot && severalBuckets
+              ? `${SNAPSHOT_NOTE} ${BUCKETS_NOTE}`
+              : !ANALYTICS_PROVIDER_FIELDS[args.provider]?.identity &&
+                  !(args.period ?? controlValue(args.filter, 'period'))
+                ? `${SNAPSHOT_NOTE} ${TODAY_NOTE}`
+                : SNAPSHOT_NOTE,
           unfilteredBaseline: baseline,
         },
       );

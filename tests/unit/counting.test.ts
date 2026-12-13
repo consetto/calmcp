@@ -432,20 +432,126 @@ describe('counting via calm_analytics', () => {
       .get(ORIGIN)
       .intercept({
         path:
-          `${ANALYTICS}/Tasks?$filter=${encodeURIComponent("period eq 'L4W' and resolution eq 'W'")}` +
-          '&$select=taskGUID&$top=0&$count=true',
+          `${ANALYTICS}/Metrics?$filter=${encodeURIComponent("period eq 'L4W' and resolution eq 'W'")}` +
+          '&$top=0&$count=true',
       })
       .reply(200, { '@count': 4, value: [] });
 
     const body = parse(
       await handleCalmAnalytics(makeClients(), {
-        provider: 'Tasks',
+        provider: 'Metrics',
         count_only: true,
         period: 'L4W',
         resolution: 'W',
       }),
     ) as CountBody;
     expect(body.filter).toBe("period eq 'L4W' and resolution eq 'W'");
+  });
+
+  // A snapshot provider repeats every record in every bucket: 441 for 63 tasks over L1W on a
+  // tenant. Nothing is intercepted, so each refusal happens before any request.
+  it.each([
+    [{ count_only: true, period: 'L1W' }],
+    [{ count_only: true, period: 'L4W', resolution: 'M' }],
+    [{ group_by: 'typeID', period: 'L1W' }],
+    [{ count_only: true, filter: "typeID eq 'CALMUS' and period eq 'L1W'" }],
+  ])('refuses to count a snapshot provider over several buckets: %j', async (extra) => {
+    const result = await handleCalmAnalytics(makeClients(), { provider: 'Tasks', ...extra });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('once per day or bucket');
+  });
+
+  it('counts a snapshot provider per bucket when grouped by a time dimension', async () => {
+    const window = encodeURIComponent("period eq 'L1W' and resolution eq 'D'");
+    agent
+      .get(ORIGIN)
+      .intercept({
+        path: `${ANALYTICS}/Tasks?$filter=${window}&$select=date%2Ccounter&$top=500&$skip=0`,
+      })
+      .reply(200, {
+        value: [
+          { date: '2026-12-11', counter: 63 },
+          { date: '2026-12-12', counter: 63 },
+        ],
+      });
+
+    const body = parse(
+      await handleCalmAnalytics(makeClients(), {
+        provider: 'Tasks',
+        group_by: 'date',
+        period: 'L1W',
+      }),
+    ) as CountBody;
+    expect(body.groups).toHaveLength(2);
+    expect(body.note).toContain('not a number of records');
+  });
+
+  it('still counts one day of a snapshot provider', async () => {
+    agent
+      .get(ORIGIN)
+      .intercept({
+        path:
+          `${ANALYTICS}/Tasks?$filter=${encodeURIComponent("period eq 'L1D' and resolution eq 'D'")}` +
+          '&$select=taskGUID&$top=0&$count=true',
+      })
+      .reply(200, { '@count': 63, value: [] });
+
+    const body = parse(
+      await handleCalmAnalytics(makeClients(), {
+        provider: 'Tasks',
+        count_only: true,
+        period: 'L1D',
+      }),
+    ) as CountBody;
+    expect(body.total).toBe(63);
+  });
+
+  // What the service makes of these was checked on a tenant; see analyticsFilter.ts. Nothing is
+  // intercepted, so each refusal happens before any request, on the list and the count path.
+  it.each([
+    ["status ne 'CIPTKOPEN'", 'evaluated like `status eq`'],
+    ["status gt 'A'", 'evaluated like `status eq`'],
+    ['storyPoints le 5', 'evaluated like `storyPoints eq`'],
+    ["not (status eq 'CIPTKOPEN')", '`not` is ignored'],
+    ["status in ('A','B')", '`in` is dropped'],
+    ["contains(role,'Expert')", 'function such as contains()'],
+    ["startswith(status,'CIPUS') and typeID eq 'CALMUS'", 'function such as startswith()'],
+    ['status eq null', 'eq null` is dropped'],
+    ["status eq 'A' or typeID eq 'B'", '`or` between different fields'],
+    ["status eq 'A' or status eq 'B' and typeID eq 'C'", '`or` between different fields'],
+    ["status eq 'A' and status eq 'B'", 'two `and` clauses on status'],
+    ["(status eq 'A' or status eq 'B') and STATUS eq 'C'", 'two `and` clauses on status'],
+    ["status eq 'A' and (typeID eq 'B'", 'parenthesis is not closed'],
+    ["status eq 'A' typeID eq 'B'", 'could not read it'],
+    ['status = 1', 'could not read it'],
+  ])('refuses a filter the service would answer differently: %s', async (filter, reason) => {
+    for (const extra of [{ count_only: true }, { top: 5 }, { group_by: 'role' }]) {
+      const result = await handleCalmAnalytics(makeClients(), {
+        provider: 'Tasks',
+        filter,
+        ...extra,
+      });
+      expect(result.isError).toBe(true);
+      expect(textOf(result)).toContain(reason);
+    }
+  });
+
+  it.each([
+    "status eq 'A'",
+    "status eq 'it''s (not) ne' and typeID eq 'CALMUS'",
+    "(status eq 'A' or status eq 'B') and typeID eq 'C' and period eq 'L1D'",
+    "status eq 'A' or status eq 'B' or status eq 'C'",
+    "((project eq 11111111-2222-3333-4444-555555555555) and role eq 'R')",
+    'storyPoints eq 5 and overdue eq true',
+    "metricId eq 'e21c12bd-a23a-3845-bbd0-7fa59f80bb2f' and serviceId eq 's'",
+  ])('passes a filter the service answers as written: %s', async (filter) => {
+    agent
+      .get(ORIGIN)
+      .intercept({ path: (path) => path.startsWith(`${ANALYTICS}/Tasks?`) })
+      .reply(200, { value: [{ taskGUID: 'a' }] });
+
+    const result = await handleCalmAnalytics(makeClients(), { provider: 'Tasks', filter, top: 1 });
+    expect(result.isError).toBeFalsy();
   });
 
   it('leaves the window alone for a plain (non-counting) query', async () => {
