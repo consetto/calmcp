@@ -28,10 +28,21 @@ import { countAnalytics } from './counting.js';
 import { withNextPage } from './paging.js';
 import { errorResult, errorResultFrom, jsonResult } from './result.js';
 import type { calmAnalyticsShape } from './schemas.js';
+import { locateRecords, parseFields, unknownFieldsMessage } from './shape.js';
 
 /** Caveat attached to every analytics count, so a snapshot is never quoted as a live number. */
 const SNAPSHOT_NOTE =
   'Analytics is a daily snapshot, so it may differ from a live read of the same records.';
+
+/**
+ * Caveat for a count over the default window of a provider without a record identity. Those are
+ * mostly time series (events, metrics, jobs): "today" then means a handful of data points or
+ * none, while the caller asked how many there are. Seen on a tenant: 0 status events counted, 7 in
+ * the last four weeks.
+ */
+const TODAY_NOTE =
+  "No period was given, so this covers the current day only (period 'C1D'). For events, metrics " +
+  "and other time series pass period, e.g. 'L7D' or 'L4W', to count a longer window.";
 
 /** Arguments accepted by the `calm_analytics` tool. */
 export type CalmAnalyticsArgs = z.infer<z.ZodObject<typeof calmAnalyticsShape>>;
@@ -73,6 +84,16 @@ export async function handleCalmAnalytics(
         `every row as if filtered. ${ignored[dropped]}`,
     );
   }
+  // And one it applies to something other than the values its rows show comes back empty.
+  const unmatched = ANALYTICS_PROVIDER_FIELDS[args.provider]?.unmatchedFilters ?? {};
+  const missed = filterField(args.filter, Object.keys(unmatched));
+  if (missed) {
+    return errorResult(
+      `The ${args.provider} provider does not match a $filter on ${missed} against the values ` +
+        `its rows show: on a tenant, a value copied from a row matched nothing, so an empty ` +
+        `answer would not mean there are none. ${unmatched[missed]}`,
+    );
+  }
 
   try {
     // Counting pins the window so the row count equals the entity count; a plain query keeps the
@@ -103,7 +124,11 @@ export async function handleCalmAnalytics(
           subject: { provider: args.provider },
           groupBy: args.group_by,
           groupLimit: args.group_limit,
-          note: SNAPSHOT_NOTE,
+          note:
+            !ANALYTICS_PROVIDER_FIELDS[args.provider]?.identity &&
+            !(args.period ?? controlValue(args.filter, 'period'))
+              ? `${SNAPSHOT_NOTE} ${TODAY_NOTE}`
+              : SNAPSHOT_NOTE,
           unfilteredBaseline: baseline,
         },
       );
@@ -118,8 +143,55 @@ export async function handleCalmAnalytics(
       skip: args.skip,
       count: args.with_count,
     });
+    // The service answers 200 when `$select` names a field it does not know: it drops the field
+    // and aggregates over the rest, so the rows are not the ones asked for.
+    const dropped = droppedSelectFields(data, args.select);
+    if (dropped.length > 0) {
+      const fields = ANALYTICS_PROVIDER_FIELDS[args.provider];
+      const known = fields
+        ? [...new Set([...fields.filterable, ...fields.dimensions, ...fields.measures])].sort()
+        : selectedFields(data);
+      return errorResult(
+        `${unknownFieldsMessage('select', dropped, known)}. Cloud ALM dropped ` +
+          `${dropped.length > 1 ? 'them' : 'it'} without an error and aggregated over the ` +
+          'remaining fields, so calmcp withholds those rows. Field names are case-sensitive in ' +
+          'select and group_by.',
+      );
+    }
     return jsonResult(withNextPage(data, data, args));
   } catch (error) {
     return errorResultFrom(error);
   }
+}
+
+/**
+ * The fields a response says the service selected: the list in `@context`
+ * (`$metadata#Tasks(name,status)`), or the keys of the rows when the context names none.
+ *
+ * @param body - The parsed analytics response.
+ * @returns The field names, or an empty list when the response shows neither.
+ */
+function selectedFields(body: unknown): string[] {
+  const context = (body as { '@context'?: unknown } | null)?.['@context'];
+  const listed = typeof context === 'string' ? /\(([^()]*)\)\s*$/.exec(context)?.[1] : undefined;
+  const rows = locateRecords(body)?.records ?? [];
+  return [...new Set([...(listed ? parseFields(listed) : []), ...rows.flatMap(Object.keys)])];
+}
+
+/**
+ * The `$select` fields the service dropped from a response.
+ *
+ * A known field without a value comes back as null, so a requested field that is in neither the
+ * `@context` list nor any row is one the service did not know. An empty answer without a context
+ * list shows nothing either way and passes.
+ *
+ * @param body - The parsed analytics response.
+ * @param select - The caller's `select`.
+ * @returns The requested fields missing from the response.
+ */
+export function droppedSelectFields(body: unknown, select: string | undefined): string[] {
+  if (!select) return [];
+  const selected = selectedFields(body);
+  if (selected.length === 0) return [];
+  return parseFields(select).filter((field) => field !== '*' && !selected.includes(field));
 }

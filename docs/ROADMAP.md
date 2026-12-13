@@ -17,6 +17,10 @@ narrow what it partly does, and remove what it completes. Link the PR or analysi
   Requests, MonitoringEvents, Messages, ScenarioExecutions, ServiceLevels, Projects, Tests,
   QualityGates): which filters the service applies, and the measure names. Our tenant has no such
   data. Refuse each dropped filter up front, as for Metrics and StatusEvents (issue #119).
+- **Analytics filters the service applies to other values than its rows show** (Tasks `phase`,
+  `tag`, `parentTask`, `requirement`; Features `priority`; Requirements `approval`): refused today
+  because a value copied from a row matched nothing. Find the values they do take (ids or codes),
+  then allow them again with a hint. Defects and Requirements `priority` answer 502.
 - **Usage per call** (tool, parameters, rows, response size; no content), asked for in issue #119.
   Open: who reads it, and whether the debug log is enough.
 

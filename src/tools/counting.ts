@@ -35,7 +35,7 @@ import {
   type PagingOptions,
 } from './paging.js';
 import type { ListParams, RestListResource } from './registry.js';
-import { parseFields, type Record_, ShapeError } from './shape.js';
+import { parseFields, type Record_, ShapeError, unknownFieldsMessage } from './shape.js';
 
 /** How a total was arrived at. */
 export type CountMethod =
@@ -298,7 +298,9 @@ export async function countAnalytics(
   clients: CalmClients,
   provider: string,
   filter: string | undefined,
-  fields: { identity?: string; countMeasure?: string } | undefined,
+  fields:
+    | { identity?: string; countMeasure?: string; filterable?: string[]; dimensions?: string[] }
+    | undefined,
   request: CountRequest,
 ): Promise<CountResult> {
   const keys = request.groupBy ? parseFields(request.groupBy) : [];
@@ -316,9 +318,26 @@ export async function countAnalytics(
       { filter, select: [...keys, measure].join(',') },
       { maxPages: MAX_PAGES_COUNT, deadline: Date.now() + COUNT_TIME_BUDGET_MS },
     );
+    // The service drops a `$select` field it does not know (names are case-sensitive there) and
+    // aggregates over the rest: every row then lacks the key, and the tally would be one "(none)"
+    // group per leftover combination with a total that is not the entity count. A known field
+    // without a value comes back as null, so a key on no row at all is one the service dropped.
+    const dropped = keys.filter((key) => !records.some((record) => key in record));
+    if (records.length > 0 && dropped.length > 0) {
+      const known = [...new Set([...(fields?.filterable ?? []), ...(fields?.dimensions ?? [])])];
+      throw new ShapeError(unknownFieldsMessage('group_by', dropped, known.sort()));
+    }
     const groups = toMeasuredGroups(records, keys, measure);
     const total = groups.reduce((sum, group) => sum + group.count, 0);
     const time = stoppedBy === 'time' ? { stoppedBy } : {};
+    // A breakdown of a filter the service dropped is a breakdown of everything. The groups add up
+    // to the number of entities (unless a multi-valued dimension counts some twice, which then
+    // goes unflagged), so compare that sum with the unfiltered count of the identity.
+    const warning =
+      complete && identity
+        ? await filterWarning(clients, 'analytics', provider, request, total, identity)
+        : undefined;
+    const { note } = noteFor({ total, complete, method: 'analytics-measure', ...time }, request);
     return {
       ...base,
       total,
@@ -329,7 +348,8 @@ export async function countAnalytics(
       ...time,
       groupBy: keys,
       ...foldGroups(groups, request.groupLimit ?? DEFAULT_GROUP_LIMIT),
-      ...noteFor({ total, complete, method: 'analytics-measure', ...time }, request),
+      ...(warning ? { filterVerified: false as const } : {}),
+      ...(note || warning ? { note: [note, warning].filter(Boolean).join(' ') } : {}),
     };
   }
 
@@ -355,9 +375,15 @@ export async function countAnalytics(
   }
 
   // No identity or count measure for this provider: count rows, and say that is what they are.
-  const tally = await pagedTally(keys, request.groupLimit, (options) =>
-    fetchAllOData(clients, 'analytics', provider, { filter }, options),
-  );
+  // A plain total is one `$count` request; walking up to 40 pages of full rows for it would be
+  // slower and capped. Only a breakdown needs the rows.
+  const counted = keys.length === 0 ? await rowCount(clients, provider, filter) : undefined;
+  const tally: PagedTally =
+    counted !== undefined
+      ? { total: counted, complete: true, method: 'odata-count' }
+      : await pagedTally(keys, request.groupLimit, (options) =>
+          fetchAllOData(clients, 'analytics', provider, { filter }, options),
+        );
   // Rows against rows: the baseline `$count` without `$select` counts the same data points. A
   // capped walk is a floor, so equality with the baseline would prove nothing either way.
   const warning = tally.complete
@@ -377,20 +403,49 @@ export async function countAnalytics(
   };
 }
 
-/** Build groups from pre-aggregated rows, ordered like every other tally. */
+/**
+ * The number of rows of an analytics provider, from `$count` alone.
+ *
+ * @returns The count, or undefined when the provider sends no count annotation or refuses the
+ *   request (400): the caller then pages, as it did before `$count` was tried.
+ */
+async function rowCount(
+  clients: CalmClients,
+  provider: string,
+  filter: string | undefined,
+): Promise<number | undefined> {
+  try {
+    return await serverSideCount(clients, 'analytics', provider, { filter });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 400) return undefined;
+    throw error;
+  }
+}
+
+/**
+ * Build groups from the rows of a `$select=<dimensions>,<measure>` answer, ordered like every other
+ * tally.
+ *
+ * Rows with the same labels are added up. Most providers answer with one row per combination, but
+ * not all: Features returns one row per feature (seen on a tenant, 40 rows of `status: 'CREATED',
+ * counter: 1`), which taken row by row is a list of duplicate groups of one.
+ */
 function toMeasuredGroups(records: Record_[], keys: string[], measure: string): Group[] {
-  const groups = records.map((record) => {
+  const merged = new Map<string, { labels: string[]; count: number }>();
+  for (const record of records) {
     const count = Number(record[measure] ?? 0);
     const labels = keys.map((key) => bucketOf(record[key]));
-    const group: Group =
+    const id = labels.join('\u001f');
+    const entry = merged.get(id) ?? { labels, count: 0 };
+    entry.count += Number.isFinite(count) ? count : 0;
+    merged.set(id, entry);
+  }
+  const groups = [...merged.values()].map(
+    ({ labels, count }): Group =>
       keys.length === 1
-        ? { value: labels[0] ?? NO_VALUE, count: Number.isFinite(count) ? count : 0 }
-        : {
-            values: Object.fromEntries(keys.map((key, i) => [key, labels[i] ?? NO_VALUE])),
-            count: Number.isFinite(count) ? count : 0,
-          };
-    return group;
-  });
+        ? { value: labels[0] ?? NO_VALUE, count }
+        : { values: Object.fromEntries(keys.map((key, i) => [key, labels[i] ?? NO_VALUE])), count },
+  );
   return groups.sort((a, b) => b.count - a.count || labelKey(a).localeCompare(labelKey(b)));
 }
 
@@ -428,7 +483,8 @@ async function filterWarning(
     filter: baseline,
     select,
   });
-  if (unfiltered === undefined || unfiltered !== total) return undefined;
+  // Nothing to select from: a filtered 0 of an unfiltered 0 says nothing about the filter.
+  if (unfiltered === undefined || unfiltered === 0 || unfiltered !== total) return undefined;
 
   return (
     `This count is identical to the unfiltered count (${unfiltered}), so the service may have ` +

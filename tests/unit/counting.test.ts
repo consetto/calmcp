@@ -72,7 +72,9 @@ describe('counting via calm_analytics', () => {
           path.startsWith(`${ANALYTICS}/ConfigurationItems?`) &&
           new URLSearchParams(path.split('?')[1]).get('$filter') === "period eq 'C1D'",
       })
-      .reply(200, { value: [{ sciId: 'a' }, { sciId: 'b' }, { sciId: 'c' }] });
+      .reply(200, { value: [{ sciId: 'a' }, { sciId: 'b' }, { sciId: 'c' }] })
+      // No count annotation at $top=0 or $top=1, so calmcp pages: three requests.
+      .times(3);
 
     const result = await handleCalmAnalytics(makeClients(), {
       provider: 'ConfigurationItems',
@@ -163,18 +165,191 @@ describe('counting via calm_analytics', () => {
     });
   });
 
+  it('rejects a group_by field the service dropped from $select', async () => {
+    // Seen on a tenant: `$select=taskId,counter` (the field is `taskID`) answers 200 with one
+    // `{ counter: 1 }` row per task. Tallied, that is dozens of "(none)" groups.
+    agent
+      .get(ORIGIN)
+      .intercept({
+        path: `${ANALYTICS}/Tasks?$filter=${PINNED}&$select=taskId%2Ccounter&$top=500&$skip=0`,
+      })
+      .reply(200, { value: [{ counter: 1 }, { counter: 1 }, { counter: 1 }] });
+
+    const result = await handleCalmAnalytics(makeClients(), {
+      provider: 'Tasks',
+      group_by: 'taskId',
+    });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain("Unknown field(s) in 'group_by': taskId");
+    expect(textOf(result)).toContain("did you mean 'taskID'");
+  });
+
+  it('keeps a group_by field whose value is null on every row', async () => {
+    agent
+      .get(ORIGIN)
+      .intercept({
+        path: `${ANALYTICS}/Defects?$filter=${PINNED}&$select=testcaseId%2Ccounter&$top=500&$skip=0`,
+      })
+      .reply(200, { value: [{ testcaseId: null, counter: 11 }] });
+
+    const body = parse(
+      await handleCalmAnalytics(makeClients(), { provider: 'Defects', group_by: 'testcaseId' }),
+    ) as CountBody;
+    expect(body.total).toBe(11);
+    expect(body.groups).toEqual([{ value: '(none)', count: 11 }]);
+  });
+
+  it('withholds rows when the service dropped a select field', async () => {
+    // Seen on a tenant: `$select=taskId,name` comes back as `Tasks(name)`, one row per name.
+    agent
+      .get(ORIGIN)
+      .intercept({ path: `${ANALYTICS}/Tasks?$select=taskId%2Cname&$top=2` })
+      .reply(200, {
+        '@context': '$metadata#Tasks(name)',
+        value: [
+          { name: 'A', counter: 1 },
+          { name: 'B', counter: 1 },
+        ],
+      });
+
+    const result = await handleCalmAnalytics(makeClients(), {
+      provider: 'Tasks',
+      select: 'taskId,name',
+      top: 2,
+    });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain("Unknown field(s) in 'select': taskId");
+    expect(textOf(result)).toContain("did you mean 'taskID'");
+    expect(textOf(result)).not.toContain('"value"');
+  });
+
+  it('notices a dropped select field in an empty answer by its context', async () => {
+    agent
+      .get(ORIGIN)
+      .intercept({ path: `${ANALYTICS}/Jobs?$select=jobName%2Cnope` })
+      .reply(200, { '@context': '$metadata#Jobs(jobName)', value: [] });
+
+    const result = await handleCalmAnalytics(makeClients(), {
+      provider: 'Jobs',
+      select: 'jobName,nope',
+    });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain("Unknown field(s) in 'select': nope");
+  });
+
+  it('returns rows whose select the service honoured, nulls included', async () => {
+    agent
+      .get(ORIGIN)
+      .intercept({ path: `${ANALYTICS}/Metrics?$select=date%2Chour%2CvalueMax` })
+      .reply(200, {
+        '@context': '$metadata#Metrics(date,hour,valueMax)',
+        value: [{ date: '2026-12-12', hour: null, valueMax: 7 }],
+      });
+
+    const result = await handleCalmAnalytics(makeClients(), {
+      provider: 'Metrics',
+      select: 'date,hour,valueMax',
+    });
+    expect(result.isError).toBeFalsy();
+    expect((parse(result) as { value: unknown[] }).value).toHaveLength(1);
+  });
+
+  it('adds up rows a provider did not aggregate', async () => {
+    // Seen on a tenant: Features answers `$select=status,counter` with one row per feature.
+    agent
+      .get(ORIGIN)
+      .intercept({
+        path: `${ANALYTICS}/Features?$filter=${PINNED}&$select=status%2Ccounter&$top=500&$skip=0`,
+      })
+      .reply(200, {
+        value: [
+          { status: 'CREATED', counter: 1 },
+          { status: 'IN_REALIZATION', counter: 1 },
+          { status: 'CREATED', counter: 1 },
+          { status: 'CREATED', counter: 1 },
+        ],
+      });
+
+    const body = parse(
+      await handleCalmAnalytics(makeClients(), { provider: 'Features', group_by: 'status' }),
+    ) as CountBody;
+    expect(body.total).toBe(4);
+    expect(body.groups).toEqual([
+      { value: 'CREATED', count: 3 },
+      { value: 'IN_REALIZATION', count: 1 },
+    ]);
+  });
+
+  it('flags a breakdown the service may have produced by ignoring the filter', async () => {
+    const filtered = "(team eq 'Team A') and period eq 'C1D' and resolution eq 'D'";
+    const pool = agent.get(ORIGIN);
+    pool
+      .intercept({
+        path: `${ANALYTICS}/Tasks?$filter=${encodeURIComponent(filtered)}&$select=status%2Ccounter&$top=500&$skip=0`,
+      })
+      .reply(200, {
+        value: [
+          { status: 'CIPTKOPEN', counter: 60 },
+          { status: 'CIPTKINP', counter: 3 },
+        ],
+      });
+    pool
+      .intercept({
+        path: `${ANALYTICS}/Tasks?$filter=${PINNED}&$select=taskGUID&$top=0&$count=true`,
+      })
+      .reply(200, { '@count': 63, value: [] });
+
+    const body = parse(
+      await handleCalmAnalytics(makeClients(), {
+        provider: 'Tasks',
+        filter: "team eq 'Team A'",
+        group_by: 'status',
+      }),
+    ) as CountBody;
+    expect(body.total).toBe(63);
+    expect(body.filterVerified).toBe(false);
+    expect(body.note).toContain('ignored your filter');
+  });
+
+  it('does not flag an empty count of an empty provider', async () => {
+    const filtered = "(jobType eq 'X') and period eq 'C1D' and resolution eq 'D'";
+    const pool = agent.get(ORIGIN);
+    pool
+      .intercept({
+        path: `${ANALYTICS}/Jobs?$filter=${encodeURIComponent(filtered)}&$top=0&$count=true`,
+      })
+      .reply(200, { '@count': 0, value: [] });
+    pool
+      .intercept({ path: `${ANALYTICS}/Jobs?$filter=${PINNED}&$top=0&$count=true` })
+      .reply(200, { '@count': 0, value: [] });
+
+    const body = parse(
+      await handleCalmAnalytics(makeClients(), {
+        provider: 'Jobs',
+        filter: "jobType eq 'X'",
+        count_only: true,
+      }),
+    ) as CountBody;
+    expect(body.total).toBe(0);
+    expect(body.filterVerified).toBeUndefined();
+  });
+
   it('labels the count as rows when the provider has nothing catalogued', async () => {
     // Jobs has no identity or measure recorded, so calmcp must not pass data points off as records.
     agent
       .get(ORIGIN)
-      .intercept({ path: `${ANALYTICS}/Jobs?$filter=${PINNED}&$top=500&$skip=0` })
-      .reply(200, { value: [{ a: 1 }, { a: 2 }] });
+      .intercept({ path: `${ANALYTICS}/Jobs?$filter=${PINNED}&$top=0&$count=true` })
+      .reply(200, { '@count': 2, value: [] });
 
     const body = parse(
       await handleCalmAnalytics(makeClients(), { provider: 'Jobs', count_only: true }),
     ) as CountBody;
     expect(body.total).toBe(2);
+    // One request for the number, not a walk over every row.
+    expect(body.method).toBe('odata-count');
     expect(body.unit).toBe('rows');
+    // "How many jobs?" answered for today alone must say so.
+    expect(body.note).toContain('current day only');
     expect(body.note).toContain('not records');
     // calm_list has no resource for most analytics providers, so pointing there misleads.
     expect(body.note).not.toContain('calm_list');
@@ -216,7 +391,7 @@ describe('counting via calm_analytics', () => {
       .intercept({
         path:
           `${ANALYTICS}/Tasks?$filter=` +
-          `${encodeURIComponent("(timeboxName eq 'Sprint 1') and period eq 'C1D' and resolution eq 'D'")}` +
+          `${encodeURIComponent("(team eq 'Team A') and period eq 'C1D' and resolution eq 'D'")}` +
           '&$select=taskGUID&$top=0&$count=true',
       })
       .reply(200, { '@count': 2710, value: [] });
@@ -229,7 +404,7 @@ describe('counting via calm_analytics', () => {
     const body = parse(
       await handleCalmAnalytics(makeClients(), {
         provider: 'Tasks',
-        filter: "timeboxName eq 'Sprint 1'",
+        filter: "team eq 'Team A'",
         count_only: true,
       }),
     ) as CountBody;
@@ -302,7 +477,18 @@ describe('counting via calm_analytics', () => {
     ['Metrics', "contains(metricName,'Dumps')", 'metricId'],
     ['Metrics', "serviceName eq 'S1'", 'serviceId'],
     ['Tasks', "type eq 'User Story'", 'typeID'],
+    // The service ignores the case of a field name in $filter, so the refusal must too.
+    ['Tasks', "Type eq 'User Story'", 'typeID'],
+    ['Metrics', "METRICNAME eq 'x'", 'metricId'],
     ['StatusEvents', "eventDescription eq 'x'", 'eventType'],
+    // Dropped on a tenant although the catalogue once called them filterable or left them open.
+    ['Tasks', "priority eq 'High'", "group_by:'priority'"],
+    ['Tasks', "timeboxName eq 'Sprint 1'", 'timebox_name'],
+    ['Defects', "name eq 'x'", 'defectId'],
+    ['Requirements', "statusText eq 'Created'", 'status'],
+    // Applied, but not to the values the rows show: the answer would be an empty one.
+    ['Tasks', "phase eq 'Prepare'", "group_by:'phase'"],
+    ['Tasks', "tag eq 'ECF'", "group_by:'tag'"],
   ])('refuses a %s filter the service drops: %s', async (provider, filter, instead) => {
     for (const extra of [{ count_only: true }, { top: 5 }, {}]) {
       const result = await handleCalmAnalytics(makeClients(), {
@@ -317,7 +503,7 @@ describe('counting via calm_analytics', () => {
 
   it('does not mistake a longer field or a quoted value for a dropped filter', async () => {
     const pool = agent.get(ORIGIN);
-    const filter = "typeID eq 'CALMUS' and name eq 'type'";
+    const filter = "typeID eq 'CALMUS' and team eq 'type'";
     pool
       .intercept({ path: `${ANALYTICS}/Tasks?$filter=${encodeURIComponent(filter)}&$top=1` })
       .reply(200, { value: [{ id: 'a' }] });
@@ -329,13 +515,12 @@ describe('counting via calm_analytics', () => {
   it('flags a dropped filter when counting rows of a provider without identity', async () => {
     const window = "period eq 'L7D' and resolution eq 'D'";
     const filtered = `(metricLabel eq 'L1') and ${window}`;
-    const rows = Array.from({ length: 3 }, (_, i) => ({ metricId: `m${i}` }));
     const pool = agent.get(ORIGIN);
     pool
       .intercept({
-        path: `${ANALYTICS}/Metrics?$filter=${encodeURIComponent(filtered)}&$top=500&$skip=0`,
+        path: `${ANALYTICS}/Metrics?$filter=${encodeURIComponent(filtered)}&$top=0&$count=true`,
       })
-      .reply(200, { value: rows });
+      .reply(200, { '@count': 3, value: [] });
     pool
       .intercept({
         path: `${ANALYTICS}/Metrics?$filter=${encodeURIComponent(window)}&$top=0&$count=true`,
@@ -355,6 +540,8 @@ describe('counting via calm_analytics', () => {
     expect(body.filterVerified).toBe(false);
     expect(body.note).toContain('ignored your filter');
     expect(body.note).not.toContain('calm_list');
+    // The caller chose the window, so there is nothing to warn about.
+    expect(body.note).not.toContain('current day only');
   });
 
   it('does not flag a row count that differs from the unfiltered one', async () => {
@@ -363,9 +550,9 @@ describe('counting via calm_analytics', () => {
     const pool = agent.get(ORIGIN);
     pool
       .intercept({
-        path: `${ANALYTICS}/Metrics?$filter=${encodeURIComponent(filtered)}&$top=500&$skip=0`,
+        path: `${ANALYTICS}/Metrics?$filter=${encodeURIComponent(filtered)}&$top=0&$count=true`,
       })
-      .reply(200, { value: [{ metricId: 'm1' }] });
+      .reply(200, { '@count': 1, value: [] });
     pool
       .intercept({
         path: `${ANALYTICS}/Metrics?$filter=${encodeURIComponent(window)}&$top=0&$count=true`,

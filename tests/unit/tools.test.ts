@@ -434,6 +434,26 @@ describe('handleCalmResources', () => {
     expect(full.analyticsProviderFields.Jobs).toBeUndefined();
   });
 
+  it('names the refused filters in the full catalog and explains them under the topic', () => {
+    const full = parse(handleCalmResources({})) as {
+      analyticsProviderFields: Record<
+        string,
+        { refusedFilters?: string[]; ignoredFilters?: unknown }
+      >;
+    };
+    expect(full.analyticsProviderFields.Tasks?.refusedFilters).toEqual(
+      expect.arrayContaining(['type', 'priority', 'timeboxName', 'phase']),
+    );
+    expect(full.analyticsProviderFields.Tasks?.ignoredFilters).toBeUndefined();
+
+    const tasks = parse(handleCalmResources({ topic: 'Tasks' })) as {
+      ignoredFilters: Record<string, string>;
+      unmatchedFilters: Record<string, string>;
+    };
+    expect(tasks.ignoredFilters.type).toContain('typeID');
+    expect(tasks.unmatchedFilters.phase).toContain('group_by');
+  });
+
   it('keeps the full catalog inside the response budget', () => {
     const text = textOf(handleCalmResources({}));
     expect(Buffer.byteLength(text, 'utf8')).toBeLessThan(responseBudget());
