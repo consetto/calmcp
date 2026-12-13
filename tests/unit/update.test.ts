@@ -200,6 +200,21 @@ describe('handleCalmUpdate', () => {
     expect(errorOf(result).message).toContain('remove_images: ["imageId:aaa"]');
   });
 
+  // Only the GET is intercepted and net connect is off: a PATCH would fail the call differently.
+  it.each([
+    ['in a comment', (image: string) => `<!-- ${image} -->`],
+    ['after "</ "', (image: string) => `</ ${image}`],
+    ['as text', (image: string) => image.replace('<img', '< img')],
+    ['as an end tag', (image: string) => image.replace('<img', '</img')],
+  ])('refuses a description that keeps an image only %s', async (_where, hide) => {
+    agent.get(ORIGIN).intercept({ path: FEATURE }).reply(200, stored);
+    const result = await handleCalmUpdate(
+      clients(),
+      call({ description: `<p>Shorter</p>${hide(img('aaa'))}${img('bbb')}` }),
+    );
+    expect(errorOf(result)).toMatchObject({ error: 'INVALID_ARGUMENT' });
+  });
+
   it('sends only the changed fields, reports before and after, and audits the update', async () => {
     const newDescription = `<p>Steps, reworded</p>${img('aaa')}${img('bbb')}`;
     let sent: unknown;
