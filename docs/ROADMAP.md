@@ -164,14 +164,8 @@ From the security review of 2026-11-11 (fixed there: #72, #73, #74):
   arguments of every tool call and the first 500 characters of every response; redaction covers
   headers only. On Cloud Foundry that goes to the application-logs service. Say so in the README,
   or log sizes and field names instead of values (review of 2026-11-25).
-- **Open HTTP mode gives every local caller the write tools.** With
-  `CALM_HTTP_ALLOW_UNAUTHENTICATED=true` and a write switch on, anything that reaches the port can
-  create and update. It listens on 127.0.0.1 only, checks the Host header and is ignored on Cloud
-  Foundry; nothing checks `Origin`. Refuse the combination at startup, or document it (review of
-  2026-11-25).
-- Smaller: the `ignore` list in `mta.yaml` lacks the `*.local` entry `.cfignore` has. String
-  settings other than `CALM_HTTP_API_KEY` do not read an unfilled `${user_config.…}` placeholder
-  as unset, as booleans and numbers do. The Dockerfile's base image is not pinned by digest and
+- Smaller: string settings other than `CALM_HTTP_API_KEY` do not read an unfilled
+  `${user_config.…}` placeholder as unset, as booleans and numbers do. The Dockerfile's base image is not pinned by digest and
   its `npm ci` runs install scripts.
   `trust proxy` is set on Cloud Foundry only, so a container behind another reverse proxy puts
   every client into one rate-limit bucket.

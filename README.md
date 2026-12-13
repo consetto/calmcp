@@ -823,7 +823,9 @@ This authenticates the caller, not a user. Both methods coexist on the one endpo
 **With neither configured, the HTTP transport refuses to start.** For local development only,
 `CALM_HTTP_ALLOW_UNAUTHENTICATED=true` serves an open `/mcp` bound to `127.0.0.1` that accepts only
 loopback `Host` headers. The switch is ignored on Cloud Foundry, and a bound but unreadable XSUAA
-service is a startup error, so a broken binding never exposes Cloud ALM data publicly.
+service is a startup error, so a broken binding never exposes Cloud ALM data publicly. An open
+endpoint is read-only: combined with `CALM_WRITE_ENABLED` or `CALM_UPDATE_ENABLED` it refuses to
+start, because every local caller would get the write tools. Use stdio for writes.
 
 Relevant environment variables (HTTP transport):
 

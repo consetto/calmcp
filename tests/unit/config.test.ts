@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { Config, httpSettingsFromEnv, transportFromEnv } from '../../src/config.js';
+import {
+  Config,
+  httpSettingsFromEnv,
+  refuseOpenWrites,
+  transportFromEnv,
+} from '../../src/config.js';
 import { ConfigError } from '../../src/errors.js';
 
 // Verifies OAuth2 + sandbox URL construction and configuration validation.
@@ -288,6 +293,23 @@ describe('httpSettingsFromEnv', () => {
     [{ CALM_HTTP_ALLOW_UNAUTHENTICATED: 'sure' }, undefined, /CALM_HTTP_ALLOW_UNAUTHENTICATED/],
   ] as const)('refuses %j with --port=%s', (env, cliPort, message) => {
     expect(() => httpSettingsFromEnv(env, cliPort)).toThrow(message);
+  });
+
+  it.each([
+    [{ writeEnabled: true, updateEnabled: false }, /CALM_WRITE_ENABLED/],
+    [{ writeEnabled: false, updateEnabled: true }, /CALM_UPDATE_ENABLED/],
+    [{ writeEnabled: true, updateEnabled: true }, /CALM_WRITE_ENABLED or CALM_UPDATE_ENABLED/],
+  ])('refuses an open endpoint with write switches %j', (switches, message) => {
+    expect(() => refuseOpenWrites(true, switches)).toThrow(message);
+  });
+
+  it('allows an open read-only endpoint, and writes behind authentication', () => {
+    expect(() =>
+      refuseOpenWrites(true, { writeEnabled: false, updateEnabled: false }),
+    ).not.toThrow();
+    expect(() =>
+      refuseOpenWrites(false, { writeEnabled: true, updateEnabled: true }),
+    ).not.toThrow();
   });
 
   it('ignores the open-endpoint switch on Cloud Foundry', () => {
