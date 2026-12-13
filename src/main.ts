@@ -165,13 +165,18 @@ async function serve(options: CliOptions): Promise<void> {
           : undefined,
       },
     });
-    const onListening = () =>
-      logger.info({ port, loopbackOnly: open }, 'calmcp HTTP transport listening');
-    if (open) {
-      app.listen(port, '127.0.0.1', onListening);
-    } else {
-      app.listen(port, onListening);
-    }
+    // Express hands a bind error (port in use, no permission) to the same callback as success.
+    // Taken for success, the process logged "listening" and then ended with exit code 0, so a
+    // supervisor saw a clean stop and the log said the server was up.
+    await new Promise<void>((resolve, reject) => {
+      const done = (error?: Error) => (error ? reject(error) : resolve());
+      if (open) {
+        app.listen(port, '127.0.0.1', done);
+      } else {
+        app.listen(port, done);
+      }
+    });
+    logger.info({ port, loopbackOnly: open }, 'calmcp HTTP transport listening');
   } else {
     const server = buildMcpServer(clients, logger);
     await startStdio(server, logger);

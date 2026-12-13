@@ -1,10 +1,12 @@
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -212,6 +214,38 @@ describe('client configuration', () => {
       theme: 'dark',
     });
     expect(cursor?.configured(ctx)).toBe(true);
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'keeps a file private that holds the secrets of other servers',
+    () => {
+      const ctx = fakeHome();
+      const file = join(ctx.home, '.cursor', 'mcp.json');
+      writeFileSync(file, JSON.stringify({ mcpServers: { other: { env: { TOKEN: 's3cret' } } } }), {
+        mode: 0o600,
+      });
+      expect(cursor?.configure(ctx).status).toBe('added');
+      expect(statSync(file).mode & 0o777).toBe(0o600);
+    },
+  );
+
+  it.skipIf(process.platform === 'win32')('creates a new file for the user alone', () => {
+    const ctx = fakeHome();
+    const file = join(ctx.home, '.cursor', 'mcp.json');
+    expect(cursor?.configure(ctx).status).toBe('added');
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+  });
+
+  it.skipIf(process.platform === 'win32')('writes through a symbolic link, keeping it', () => {
+    const ctx = fakeHome();
+    const real = join(ctx.home, 'dotfiles-mcp.json');
+    const file = join(ctx.home, '.cursor', 'mcp.json');
+    writeFileSync(real, JSON.stringify({ mcpServers: {} }), { mode: 0o640 });
+    symlinkSync(real, file);
+    expect(cursor?.configure(ctx).status).toBe('added');
+    expect(lstatSync(file).isSymbolicLink()).toBe(true);
+    expect(JSON.parse(readFileSync(real, 'utf8')).mcpServers.calmcp).toBeDefined();
+    expect(statSync(real).mode & 0o777).toBe(0o640);
   });
 
   it('leaves an entry named calmcp as it is', () => {

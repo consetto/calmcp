@@ -6,7 +6,16 @@
 // rewritten: the user gets the entry to add by hand instead.
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -128,10 +137,17 @@ function jsonClient(options: {
       map.calmcp = options.entry;
       config[options.key] = map;
       mkdirSync(dirname(path), { recursive: true });
+      // A client's file can hold the secrets of its other servers (`env`, headers), so the copy
+      // keeps the mode the file had, or is the user's alone when it is new. A file reached through
+      // a symbolic link (dotfiles) is replaced where it lives, not the link.
+      const target = existsSync(path) ? realpathSync(path) : path;
+      const mode = existsSync(target) ? statSync(target).mode & 0o777 : 0o600;
       // Written next to the file and renamed over it, so a crash never leaves half a file.
-      const temporary = `${path}.calmcp-${process.pid}`;
-      writeFileSync(temporary, `${JSON.stringify(config, null, 2)}\n`);
-      renameSync(temporary, path);
+      const temporary = `${target}.calmcp-${process.pid}`;
+      writeFileSync(temporary, `${JSON.stringify(config, null, 2)}\n`, { mode });
+      // The mode given at creation is cut by the umask; set it again so it is exact.
+      chmodSync(temporary, mode);
+      renameSync(temporary, target);
       return { status: 'added', detail: path };
     },
   };

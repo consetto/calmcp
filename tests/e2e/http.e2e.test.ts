@@ -1,6 +1,9 @@
 // End-to-end test over the Streamable HTTP transport, in-process via supertest. Verifies the
 // health endpoint and an MCP `tools/list` round-trip. No Cloud ALM network calls are made.
 
+import { spawnSync } from 'node:child_process';
+import { createServer } from 'node:net';
+import { resolve } from 'node:path';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { Config } from '../../src/config.js';
@@ -55,5 +58,32 @@ describe('http e2e', () => {
   it('rejects GET /mcp in stateless mode', async () => {
     const res = await request(makeApp()).get('/mcp');
     expect(res.status).toBe(405);
+  });
+});
+
+describe('HTTP transport startup (built server)', () => {
+  it('exits with an error when the port cannot be bound', async () => {
+    // Hold a port, then start the built server on it. It used to log "listening" and exit 0.
+    const holder = createServer();
+    await new Promise<void>((done) => holder.listen(0, '127.0.0.1', done));
+    const { port } = holder.address() as { port: number };
+    try {
+      const run = spawnSync('node', [resolve('dist/index.js'), '--http', '--port', String(port)], {
+        env: {
+          PATH: process.env.PATH ?? '',
+          CALM_SANDBOX: 'true',
+          CALM_API_KEY: 'dummy',
+          CALM_HTTP_ALLOW_UNAUTHENTICATED: 'true',
+        },
+        encoding: 'utf8',
+        timeout: 15_000,
+      });
+      expect(run.status).toBe(1);
+      expect(run.stderr).toContain('calmcp failed to start');
+      expect(run.stderr).toContain('EADDRINUSE');
+      expect(run.stderr).not.toContain('listening');
+    } finally {
+      holder.close();
+    }
   });
 });
