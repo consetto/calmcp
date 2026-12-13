@@ -54,6 +54,13 @@ export interface ProviderFields {
   dimensions: string[];
   /** Measures, pre-aggregated per bucket by the service. */
   measures: string[];
+  /**
+   * Fields a real tenant was seen to drop from `$filter` without an error, each with what to use
+   * instead. `calm_analytics` refuses a filter naming one before sending anything: the service
+   * would answer with every row, which reads as a filtered result. List only fields verified on a
+   * tenant; for the rest, the count path compares against an unfiltered baseline.
+   */
+  ignoredFilters?: Record<string, string>;
   /** Provider-specific traps worth stating before a caller hits them. */
   notes?: string[];
 }
@@ -96,8 +103,8 @@ export const ANALYTICS_PROVIDER_FIELDS: Record<string, ProviderFields> = {
       'status',
       'phase',
       'role',
-      'type',
-      // Not marked filterable by the spec, but honoured by the service; see `notes`.
+      // Not marked filterable by the spec, but honoured by the service; see `notes`. The spec
+      // marks `type` filterable, but the service drops it: see `ignoredFilters`.
       'typeID',
       'priority',
       'processor',
@@ -114,6 +121,7 @@ export const ANALYTICS_PROVIDER_FIELDS: Record<string, ProviderFields> = {
       'scopeName',
       'requirement',
       'name',
+      'type',
       'statusText',
       'taskGUID',
       'taskId',
@@ -129,6 +137,9 @@ export const ANALYTICS_PROVIDER_FIELDS: Record<string, ProviderFields> = {
       'dayOfWeek',
     ],
     measures: ['counter', 'storyPoint', 'storyPointAvg', 'effort', 'effortAvg'],
+    ignoredFilters: {
+      type: "Filter by typeID instead, e.g. typeID eq 'CALMUS' (CALMUS, CALMDEF, CALMREQU).",
+    },
     notes: [
       'Filter by `typeID` (CALMUS, CALMDEF, CALMREQU), NOT by `type`. The OpenAPI spec marks ' +
         '`type` filterable and `typeID` not, but on a real tenant it is `typeID` that is ' +
@@ -257,6 +268,59 @@ export const ANALYTICS_PROVIDER_FIELDS: Record<string, ProviderFields> = {
       'Status values here are the requirement lifecycle codes (CREATED, IN_REALIZATION, ' +
         'APPROVED_FOR_DEPLOYMENT, CONFIRMED, TO_BE_APPROVED, BLOCKED, NOT_PLANNED).',
       personalDataNote('assignee', 'calm-api.requirements.personal.read'),
+    ],
+  },
+  // Monitoring time series. No identity and no count measure: a row is one data point of one
+  // metric, so counts stay labelled `unit: 'rows'`.
+  Metrics: {
+    filterable: [
+      'serviceType',
+      'serviceId',
+      'metricId',
+      'period',
+      'resolution',
+      'timeZone',
+      'firstWeekDay',
+      'timestampFormat',
+    ],
+    dimensions: [
+      'metricName',
+      'serviceName',
+      'metricLabel',
+      'timestamp',
+      'date',
+      'week',
+      'dayOfWeek',
+      'hour',
+      'minute',
+    ],
+    measures: [
+      'valueAvg',
+      'valueMin',
+      'valueMax',
+      'valueSum',
+      'limit',
+      'usage',
+      'okStatus',
+      'warningStatus',
+      'criticalStatus',
+    ],
+    ignoredFilters: {
+      metricName:
+        "Filter by metricId instead. group_by:'metricName,metricId' lists the id of each metric.",
+      serviceName:
+        "Filter by serviceId instead. group_by:'serviceName,serviceId' lists the id of each " +
+        'service.',
+    },
+    notes: [
+      'Filter by `metricId`, NOT by `metricName`: the service drops a metricName filter and ' +
+        "returns every metric. Find the id with group_by:'metricName,metricId'.",
+      'Always pass `select` and leave out `metricLabel` unless needed: it is long, and a few ' +
+        'hundred full rows fill the response budget.',
+      'Selecting some dimensions plus measures makes the service aggregate per time bucket: ' +
+        "select:'date,serviceName,valueMax' with resolution 'D' returns one row per system and " +
+        'day instead of one per label. Keep resolution D for a daily maximum; across wider ' +
+        'buckets the aggregation of valueMax is not documented.',
     ],
   },
 };

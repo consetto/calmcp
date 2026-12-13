@@ -191,7 +191,7 @@ function describeProvider(name: string) {
       : {}),
     freshness: 'daily snapshot, so counts may differ from a live calm_list read',
     countExample: `calm_analytics({ provider: '${name}', count_only: true })`,
-    breakdownExample: `calm_analytics({ provider: '${name}', group_by: '${statusField(name)}' })`,
+    breakdownExample: `calm_analytics({ provider: '${name}', group_by: '${breakdownField(name)}' })`,
     ...(fields ?? {
       fieldsUnknown:
         'Field list not transcribed from the spec for this provider. Use group_by:"<field>" to ' +
@@ -201,14 +201,19 @@ function describeProvider(name: string) {
 }
 
 /**
- * The field a status breakdown groups by for a provider. Not always `status`: Defects calls it
- * `defectStatus`, and an example naming a missing field sends the caller into an error.
+ * The field a breakdown example groups by for a provider. Not always `status`: Defects calls it
+ * `defectStatus`, Metrics has none, and an example naming a missing field sends the caller into an
+ * error. Without a status field, the first catalogued dimension stands in.
  */
-function statusField(provider: string): string {
+function breakdownField(provider: string): string {
   const fields = ANALYTICS_PROVIDER_FIELDS[provider];
   if (!fields) return 'status';
   const known = [...fields.filterable, ...fields.dimensions];
-  return known.find((field) => /status$/i.test(field) && field !== 'statusText') ?? 'status';
+  return (
+    known.find((field) => /status$/i.test(field) && field !== 'statusText') ??
+    fields.dimensions[0] ??
+    'status'
+  );
 }
 
 /** Build the full discovery catalog. */

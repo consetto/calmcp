@@ -18,6 +18,7 @@ import {
   COUNT_PERIOD,
   COUNT_RESOLUTION,
   controlValue,
+  filterField,
   filtersDimensions,
   mergeAnalyticsFilter,
   PROVIDERS_WITHOUT_RESOLUTION,
@@ -60,6 +61,16 @@ export async function handleCalmAnalytics(
       `${window.join(', ')} ${window.length > 1 ? 'apply' : 'applies'} to returned rows, but ` +
         'count_only/group_by return a total. Drop ' +
         `${window.length > 1 ? 'them' : 'it'}.`,
+    );
+  }
+
+  // A filter the service is known to drop would come back as every row, looking filtered.
+  const ignored = ANALYTICS_PROVIDER_FIELDS[args.provider]?.ignoredFilters ?? {};
+  const dropped = filterField(args.filter, Object.keys(ignored));
+  if (dropped) {
+    return errorResult(
+      `The ${args.provider} provider ignores a $filter on ${dropped}: Cloud ALM would return ` +
+        `every row as if filtered. ${ignored[dropped]}`,
     );
   }
 
