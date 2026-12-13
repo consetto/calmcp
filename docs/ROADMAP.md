@@ -185,8 +185,8 @@ From the security review of 2026-11-11 (fixed there: #72, #73, #74):
 
 ## From the review of 2026-12-13
 
-Found in a review of the code base and a run against a tenant before the release after 1.3.2, and not fixed there
-(fixed: #123, #124, #125, #126). Roughly by weight within each group.
+Found in a review of the code base and a run against a tenant before the release after 1.3.2,
+and not fixed there (fixed: #123, #124, #125, #126). Roughly by weight within each group.
 
 Security and writes:
 
