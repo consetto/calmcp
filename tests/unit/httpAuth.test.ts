@@ -327,6 +327,8 @@ describe('OAuth redirect URIs', () => {
     for (const uri of [
       'https://evil.example/cb',
       'https://other.cfapps.eu10.hana.ondemand.com/cb',
+      // Any Power Platform connector, someone else's included: not a default since 1.4.0.
+      'https://global.consent.azure-apim.net/redirect/someone-elses-connector',
     ]) {
       expect((await register(uri)).status).toBe(400);
     }
@@ -345,6 +347,14 @@ describe('OAuth redirect URIs', () => {
     expect(
       redirectPatterns({ CALM_OAUTH_REDIRECT_PATTERNS: ' https://my.example/cb , ' }),
     ).toContain('https://my.example/cb');
+  });
+
+  it('admits a Copilot Studio connector only by its exact redirect URI', () => {
+    const own = 'https://global.consent.azure-apim.net/redirect/cr123-5fcalmcp-5f0123456789abcdef';
+    const patterns = redirectPatterns({ CALM_OAUTH_REDIRECT_PATTERNS: own });
+    expect(patterns).toContain(own);
+    const powerPlatform = 'https://global.consent.azure-apim.net/';
+    expect(patterns.filter((p) => p.startsWith(powerPlatform))).toEqual([own]);
   });
 });
 

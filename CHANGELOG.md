@@ -4,6 +4,102 @@ calmcp follows [semantic versioning](https://semver.org) from 1.0 on; the README
 "Versioning and stability" says what counts as the public interface. Releases before 1.0 are
 described on the [GitHub releases page](https://github.com/consetto/calmcp/releases).
 
+## 1.4.0
+
+`calm_analytics` refuses the questions Cloud ALM's Analytics service would answer wrongly, and
+every analytics provider has a field catalogue. Calls that used to return a number now return an
+error naming what to do instead, so a script or prompt that relied on one of them needs a change:
+
+- an analytics `filter` on a field the service drops or matches against other values, or written
+  with `ne`, `gt`, `not`, `in`, functions, `or` across fields or `and` within one field;
+- `count_only` or `group_by` on Tasks, Defects, Features or Requirements over a `period` longer
+  than a day, without a time dimension in `group_by`;
+- an analytics `select` or `group_by` naming a field the provider does not have;
+- an OAuth sign-in from Copilot Studio, until the operator adds the connector's exact redirect URI
+  to `CALM_OAUTH_REDIRECT_PATTERNS` (see Security);
+- open HTTP mode (`CALM_HTTP_ALLOW_UNAUTHENTICATED=true`) together with writes or updates;
+- comments and declarations (`<!-- -->`, `<!…>`, `<?…>`) in rich text of `calm_create` and
+  `calm_update`.
+
+### Changed
+
+- **Analytics filters the service drops are refused** before any request, with the field to use
+  instead ([#119](https://github.com/consetto/calmcp/issues/119)). The service answers a `$filter`
+  on a field it does not support with every row and status 200. Checked on a tenant: Metrics
+  `metricName` and `serviceName` (use `metricId`, `serviceId`), Tasks `type` (`typeID`),
+  `priority`, `name`, `statusText`, `projectName`, `scopeName`, `workstream`, `timeboxName`,
+  `release`, `process` and the date fields, the matching ones on Defects, Features and
+  Requirements, StatusEvents `eventDescription`. The check ignores case, as the service does.
+- **Analytics filters matched against other values than the rows show are refused**, because the
+  0 they give reads as "there are none": Tasks `phase`, `tag`, `parentTask`, `requirement`,
+  Features `priority`, Requirements `approval`.
+- **Analytics filters the service misreads are refused.** The service does not evaluate `$filter`
+  as OData: it reads the `field eq value` pairs, takes the values of one field as alternatives and
+  requires every field to match. `status ne 'X'` answered the rows that equal X, `or` across
+  fields answered `and`, `in`, `contains`, `startswith` and `eq null` were dropped. What it
+  answers as written still passes: `eq` joined by `and` between fields and by `or` within one
+  field, with parentheses.
+- **Snapshot counts over several days are refused.** Tasks, Defects, Features and Requirements
+  hold every record once per day, so `count_only` over `L1W` counted 63 tasks as 441. Such a count
+  needs a time dimension in `group_by`; the result then says that `total` adds up the buckets.
+- **Unknown fields in analytics `select` and `group_by` are refused** with a "did you mean". The
+  service dropped them and aggregated over the rest: `group_by` on `taskId` gave one group per
+  task. calmcp also compares the fields of the answer with the request and withholds rows the
+  service aggregated differently.
+- A filtered analytics count or breakdown is compared with the unfiltered one; a match is marked
+  `filterVerified: false`.
+- Features breakdowns add up rows with the same labels (`CREATED: 30`, not 30 groups of 1).
+- Counting rows of a provider without a record identity asks `$count` once instead of paging up
+  to 20 000 rows.
+- A count of a time series (StatusEvents and others) says it covers the current day and to pass
+  `period`.
+- **Open HTTP mode with writes no longer starts.** Without authentication every caller counted as
+  a writer, so anything that reached the port could create and update in Cloud ALM. Use stdio for
+  writes, or HTTP behind XSUAA. Open read-only mode is unchanged.
+
+### Added
+
+- Field catalogues in `calm_resources` for every analytics provider: Metrics and StatusEvents
+  checked on a tenant; Jobs, Exceptions, Requests, MonitoringEvents, Messages,
+  ScenarioExecutions, ServiceLevels, Projects, Tests and QualityGates transcribed from the spec and
+  marked as such (shown under `calm_resources({ topic })` only).
+- Recipe: daily maximum of a metric per system. The Jobs notes say how to find aborted runs.
+
+### Fixed
+
+- The analytics catalogue named fields the service does not have (Tasks `taskId`, `overDue`,
+  `storyPoint`; Defects `testCaseId`, `testCaseName`) and time dimensions as the spec spells them
+  (`dayOfweek`, `Hour`, `Minute`). Every catalogued name of the tenant-checked providers now
+  equals a row key.
+- The "open defects" recipe returned 0: `defectStatus` holds the sub-status, not `CIPDFCTOPEN`.
+  The "ordered by priority" recipe asked for a field `calm_list` refuses.
+- With the port in use, calmcp logged "listening" and ended with exit code 0. It now fails to start
+  with the error and exit code 1.
+- `calmcp setup` left a client's configuration file readable by others (`0600` became `0644`) and
+  replaced a symbolic link with a regular file. It now keeps the mode and writes through the link;
+  a new file is created `0600`.
+- The release workflow waits until npm serves the new version before listing it in the MCP
+  Registry.
+
+### Security
+
+- **Copilot Studio redirects are no longer admitted by default.** The OAuth redirect allowlist held
+  `https://global.consent.azure-apim.net/redirect/**`, which matches every Power Platform
+  connector of every tenant. Someone could register their own connector with a calmcp deployment
+  and send a user a sign-in link; once the user approved the consent page, their authorization
+  code went to that connector. Only a deployment with XSUAA sign-in is affected; stdio, the API
+  key and tokens already issued are not. If you sign in from Copilot Studio with OAuth, set
+  `CALM_OAUTH_REDIRECT_PATTERNS` to your connector's exact redirect URI
+  (`https://global.consent.azure-apim.net/redirect/<connector>`). The API-key connector
+  described in `docs/copilot-studio.md` needs no change.
+- The rich-text check read attribute whitespace differently from a browser: with a no-break space
+  after `=`, an image from another host, a `style` with `url(...)` or an event handler passed as a
+  harmless quoted value. Attributes are now split at HTML whitespace only.
+- The image guard of `calm_update` counted an `<img>` inside a comment, after `<?` or `</ `,
+  written `< img` or as `</img ...>`, so a description could drop an image without
+  `remove_images`. Comments and declarations are refused in rich text; only `<img` counts.
+- `mta.yaml` ignores `*.local` files, as `.cfignore` does.
+
 ## 1.3.2
 
 The Claude Desktop extension starts again.

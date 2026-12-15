@@ -116,4 +116,7 @@ again, because the failed discovery is cached.
 
 - The built-in Copilot Studio MCP wizard (OAuth 2.0 dynamic discovery) is an alternative to the custom
   connector but is still rolling out per tenant and region, and needs extra OAuth handling on the
-  server side. The API-key custom connector above is the reliable path today.
+  server side. The API-key custom connector above is the reliable path today. To use OAuth anyway,
+  set `CALM_OAUTH_REDIRECT_PATTERNS` to your connector's exact redirect URI
+  (`https://global.consent.azure-apim.net/redirect/<connector>`, shown on the connector's Security
+  tab). Since 1.4.0 calmcp no longer admits every Power Platform connector by default.
