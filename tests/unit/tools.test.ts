@@ -407,12 +407,31 @@ describe('handleCalmResources', () => {
   });
 
   it('admits when a provider has no transcribed field list rather than inventing one', () => {
-    const provider = parse(handleCalmResources({ topic: 'Jobs' })) as {
+    const provider = parse(handleCalmResources({ topic: 'ConfigurationItems' })) as {
       fieldsUnknown?: string;
       filterable?: string[];
     };
     expect(provider.filterable).toBeUndefined();
     expect(provider.fieldsUnknown).toContain('group_by');
+  });
+
+  it('marks a field list taken from the spec alone, and keeps it out of the full catalog', () => {
+    const jobs = parse(handleCalmResources({ topic: 'Jobs' })) as {
+      filterable?: string[];
+      measures?: string[];
+      notes?: string[];
+    };
+    expect(jobs.filterable).toContain('jobId');
+    expect(jobs.measures).toContain('aborted');
+    expect(jobs.notes?.[0]).toContain('no filter of this provider has been checked');
+
+    const full = parse(handleCalmResources({})) as {
+      analyticsProviderFields: Record<string, unknown>;
+    };
+    expect(Object.keys(full.analyticsProviderFields)).toEqual(
+      expect.arrayContaining(['Tasks', 'Defects', 'Metrics', 'StatusEvents']),
+    );
+    expect(full.analyticsProviderFields.Jobs).toBeUndefined();
   });
 
   it('keeps the full catalog inside the response budget', () => {

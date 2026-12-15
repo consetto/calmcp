@@ -302,6 +302,7 @@ describe('counting via calm_analytics', () => {
     ['Metrics', "contains(metricName,'Dumps')", 'metricId'],
     ['Metrics', "serviceName eq 'S1'", 'serviceId'],
     ['Tasks', "type eq 'User Story'", 'typeID'],
+    ['StatusEvents', "eventDescription eq 'x'", 'eventType'],
   ])('refuses a %s filter the service drops: %s', async (provider, filter, instead) => {
     for (const extra of [{ count_only: true }, { top: 5 }, {}]) {
       const result = await handleCalmAnalytics(makeClients(), {
