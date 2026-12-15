@@ -157,6 +157,15 @@ aggregates over the rest. calmcp reports that as an unknown field in `select` or
 instead of returning those rows. A count that names no `period`, on a provider without a record
 identity (events, metrics, jobs), covers the current day only and says so.
 
+The service also does not evaluate a filter as OData would (checked on a tenant). It reads the
+`field eq value` pairs out of it: `ne`, `gt` and the other comparisons are answered as `eq`, `not`
+is ignored, `or` between different fields is answered as `and`, two `and` clauses on one field as
+alternatives, and `in`, functions such as `contains()` and `eq null` are dropped. calmcp refuses
+these forms and says what to do instead; `(status eq 'A' or status eq 'B') and typeID eq 'C'` is
+the shape that works. A snapshot provider (Tasks, Defects, Features, Requirements) counted over a
+`period` of several days would count every record once per day, so that is refused unless
+`group_by` holds a time dimension such as `date`.
+
 Every counting result reports `method`, the effective `filter`, and `complete`. A walk stopped by
 the 20 000-record page cap, or by the 40-second time budget for one count (`stoppedBy: "time"`),
 comes back with `complete: false` and says the real total is higher, rather than presenting a floor
