@@ -14,7 +14,9 @@ export const CLIENT_REDIRECT_PATTERNS = [
   'https://claude.com/api/mcp/auth_callback',
   'https://chatgpt.com/connector_platform_oauth_redirect',
   'https://callback.mistral.ai/v1/integrations_auth/oauth2_callback',
-  'https://global.consent.azure-apim.net/redirect/**',
+  // No Power Platform (Copilot Studio) wildcard: global.consent.azure-apim.net/redirect/** admits
+  // every connector of every tenant, so a link to someone else's connector could receive a user's
+  // code. Operators add their connector's exact redirect URI through CALM_OAUTH_REDIRECT_PATTERNS.
   'cursor://anysphere.cursor-retrieval/**',
   'cursor://anysphere.cursor-mcp/**',
   'vscode://vscode.microsoft-authentication/**',
