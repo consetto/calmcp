@@ -149,6 +149,14 @@ A filtered analytics count therefore also counts the same window unfiltered, and
 one was applied, so prefer `group_by` on the field you would have filtered: it sends no filter, so
 nothing can be dropped, and it returns every value with its count in one call.
 
+Filters a tenant was seen to drop (names, texts and dates on the project providers, `priority` on
+Tasks, `metricName` on Metrics) are refused before any request, with what to use instead;
+`calm_resources({ topic: "<provider>" })` lists them. The service treats `$select` the same way:
+it drops a field it does not know (names are case-sensitive there: `taskID`, not `taskId`) and
+aggregates over the rest. calmcp reports that as an unknown field in `select` or `group_by`
+instead of returning those rows. A count that names no `period`, on a provider without a record
+identity (events, metrics, jobs), covers the current day only and says so.
+
 Every counting result reports `method`, the effective `filter`, and `complete`. A walk stopped by
 the 20 000-record page cap, or by the 40-second time budget for one count (`stoppedBy: "time"`),
 comes back with `complete: false` and says the real total is higher, rather than presenting a floor

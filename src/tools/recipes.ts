@@ -34,14 +34,17 @@ export const RECIPES: Recipe[] = [
   {
     question: 'How many open defects are there per project?',
     steps: [
-      "calm_analytics({ provider: 'Defects', filter: \"defectStatus eq 'CIPDFCTOPEN'\", " +
-        "group_by: 'projectName' })",
-      'Returns { total, groups: [{ value, count }, ...] }: a few hundred bytes rather than a few ' +
-        'hundred KB.',
+      "calm_analytics({ provider: 'Defects', group_by: 'projectName,defectStatus' })",
+      'Returns { total, groups: [{ values, count }, ...] }: a few hundred bytes rather than a ' +
+        'few hundred KB. Add up the groups whose defectStatus is not DFC_CLOSED.',
+      'defectStatus holds the defect sub-status (DFC_NEW, DFC_INP, DFC_RETEST_REQ, ' +
+        'DFC_POSTPONE, DFC_CLOSED), not the CIPDFCT... status of calm_list: a filter on ' +
+        "'CIPDFCTOPEN' matches nothing here. For one sub-status: filter: \"defectStatus eq " +
+        "'DFC_NEW'\", group_by: 'projectName'.",
       'Sanity-check any filtered analytics number against the same call without the filter. If ' +
         'the two totals match, the service ignored the filter rather than applying it.',
-      "Swap group_by for 'priority', 'team', 'statusText' or 'assignee' to break the same set " +
-        'down another way, or pass several: group_by: "projectName,priority".',
+      "Swap projectName for 'priority', 'team' or 'assignee' to break the same set down " +
+        'another way.',
       'On the Defects provider the status dimension is `defectStatus`, not `status`. Call ' +
         "calm_resources({ topic: 'Defects' }) for the full field list.",
     ],
@@ -78,15 +81,16 @@ export const RECIPES: Recipe[] = [
     question: 'Show me all open defects ordered by priority',
     steps: [
       "calm_list({ resource: 'tasks', project_id: '<uuid>', task_type: 'CALMDEF', status: " +
-        "'CIPDFCTOPEN', fields: 'displayId,title,priority,assigneeName,dueDate' })",
-      'Then sort the returned records by priority yourself. Nothing in Cloud ALM sorts these for ' +
+        "'CIPDFCTOPEN', fields: 'displayId,title,priorityId,assigneeName,dueDate' })",
+      'Then sort the returned records by priorityId yourself. Nothing in Cloud ALM sorts these for ' +
         'you: the Tasks REST endpoint has no sort parameter, and calm_analytics does not sort ' +
         '(the service ignores $orderby, so calmcp does not offer it). Never present analytics ' +
         'output as sorted.',
       'Priority codes rank 10 Very High, 20 High, 30 Medium, 40 Low, so ascending code order is ' +
         'descending urgency.',
       "For how many rather than which: calm_analytics({ provider: 'Defects', group_by: " +
-        "'priority' }) counts open defects per priority tenant-wide.",
+        "'priority,defectStatus' }) counts defects per priority and sub-status tenant-wide; " +
+        'leave out the DFC_CLOSED groups.',
     ],
   },
   {

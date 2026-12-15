@@ -151,7 +151,7 @@ export function registerTools(
         'this is how you count without naming a project: count_only=true for a total, ' +
         'group_by="status" for a breakdown (Defects: "defectStatus"). Tasks covers user ' +
         'stories, defects and requirements; filter them by type CODE, e.g. ' +
-        'filter="typeID eq \'CALMUS\'" (the type text is silently ignored).',
+        'filter="typeID eq \'CALMUS\'". A filter the service would drop is refused.',
       inputSchema: strictInput(calmAnalyticsShape),
     },
     traced('calm_analytics', (args: CalmAnalyticsArgs) => handleCalmAnalytics(clients, args)),

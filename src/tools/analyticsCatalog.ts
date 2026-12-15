@@ -62,6 +62,12 @@ export interface ProviderFields {
    */
   ignoredFilters?: Record<string, string>;
   /**
+   * Fields a real tenant was seen to filter on, but not by the values its own rows show: a filter
+   * with a value copied from a row matched nothing (`phase eq 'Prepare'` gave 0 of 5). Refused
+   * like {@link ProviderFields.ignoredFilters}, because the 0 reads as "there are none".
+   */
+  unmatchedFilters?: Record<string, string>;
+  /**
    * True when the entry is transcribed from the spec and no filter was checked on a tenant (for
    * want of data there). Such entries are left out of the full `calm_resources` catalogue, which
    * every client reads, and carry {@link SPEC_ONLY_NOTE} under their own topic.
@@ -77,6 +83,16 @@ export const SPEC_ONLY_NOTE =
   'spec has been wrong before (it marks fields filterable that the service drops, and the other ' +
   'way round). When a filtered count equals the unfiltered one, calmcp flags it ' +
   '(filterVerified:false); group_by on the field is the reliable check.';
+
+/** Hint for a dropped filter whose value has a filterable twin (a name beside its id). */
+function filterBy(field: string, what: string): string {
+  return `Filter by ${field} (${what}) instead.`;
+}
+
+/** Hint for a dropped filter with no filterable twin: the breakdown needs no filter. */
+function groupBy(field: string): string {
+  return `Use group_by:'${field}' instead and read the count off the value you want.`;
+}
 
 /** Control properties every provider accepts in `$filter`. */
 const CONTROLS = ['period', 'resolution', 'timeZone', 'firstWeekDay', 'timestampFormat'];
@@ -130,8 +146,10 @@ export const ANALYTICS_PROVIDER_FIELDS: Record<string, ProviderFields> = {
       'typeID',
       'priority',
       'processor',
-      'overDue',
+      'overdue',
       'team',
+      'taskGUID',
+      'taskID',
       'period',
       'resolution',
       'timeZone',
@@ -145,9 +163,9 @@ export const ANALYTICS_PROVIDER_FIELDS: Record<string, ProviderFields> = {
       'name',
       'type',
       'statusText',
-      'taskGUID',
-      'taskId',
       'dueDate',
+      'plannedCompDate',
+      'actualCompDate',
       'timeboxName',
       'release',
       'process',
@@ -158,9 +176,32 @@ export const ANALYTICS_PROVIDER_FIELDS: Record<string, ProviderFields> = {
       'week',
       'dayOfWeek',
     ],
-    measures: ['counter', 'storyPoint', 'storyPointAvg', 'effort', 'effortAvg'],
+    measures: ['counter', 'storyPoints', 'storyPointsAvg', 'effort', 'effortAvg'],
+    // Each checked on a tenant (2026-12-13): a filter on a value no row has, or on a value some
+    // rows have, came back with every task.
     ignoredFilters: {
       type: "Filter by typeID instead, e.g. typeID eq 'CALMUS' (CALMUS, CALMDEF, CALMREQU).",
+      priority: groupBy('priority'),
+      projectName: filterBy('project', 'the project id'),
+      scopeName: filterBy('scope', 'the scope id'),
+      name: filterBy('taskID', "the display id, e.g. '3-36'"),
+      statusText: filterBy('status', "the code, e.g. 'CIPTKOPEN'"),
+      dueDate: groupBy('dueDate'),
+      plannedCompDate: groupBy('plannedCompDate'),
+      actualCompDate: groupBy('actualCompDate'),
+      timeboxName:
+        "Use group_by:'timeboxName' instead, or calm_list with timebox_name for a live " +
+        'per-sprint read.',
+      release: groupBy('release'),
+      process: groupBy('process'),
+      workstream: groupBy('workstream'),
+    },
+    // Checked on the same day: a value copied from a row matched no task.
+    unmatchedFilters: {
+      phase: groupBy('phase'),
+      tag: groupBy('tag'),
+      parentTask: filterBy('parentTaskId', 'the display id of the parent'),
+      requirement: filterBy('requirementId', 'the display id of the requirement'),
     },
     notes: [
       'Filter by `typeID` (CALMUS, CALMDEF, CALMREQU), NOT by `type`. The OpenAPI spec marks ' +
@@ -173,8 +214,12 @@ export const ANALYTICS_PROVIDER_FIELDS: Record<string, ProviderFields> = {
         'dimension values (one observed task produced 192), so counting rows, or reading ' +
         '$count without a $select, overstates the number badly. calmcp counts distinct ' +
         '`taskGUID` and reads the `counter` measure instead.',
-      '`status` is honoured. `timeboxName` is not: group_by it instead, or use calm_list with ' +
-        'timebox_name for a live per-sprint read.',
+      'Filters the service applies: project, scope, status, typeID, role, team, processor, ' +
+        'overdue, requirementId, requirementGUID, parentTaskId, taskID, taskGUID. It drops the ' +
+        'others (names, texts, dates, priority, workstream, timeboxName); calmcp refuses those ' +
+        'up front and names what to use instead.',
+      'Field names are case-sensitive in select and group_by (`taskID`, `overdue`, ' +
+        '`storyPoints`), though not in filter.',
       personalDataNote('processor', 'calm-api.tasks.personal.read'),
       RESTRICTED_PROJECTS_NOTE,
     ],
@@ -185,13 +230,16 @@ export const ANALYTICS_PROVIDER_FIELDS: Record<string, ProviderFields> = {
     filterable: [
       'project',
       'scope',
-      'name',
       'defectStatus',
       'team',
       'role',
       'priority',
-      'testCaseId',
+      'testcaseId',
       'testPlan',
+      'tag',
+      'assignee',
+      'GUID',
+      'defectId',
       'period',
       'resolution',
       'timeZone',
@@ -200,24 +248,39 @@ export const ANALYTICS_PROVIDER_FIELDS: Record<string, ProviderFields> = {
     dimensions: [
       'projectName',
       'scopeName',
-      'GUID',
-      'defectId',
+      'name',
       'statusText',
       'dueDate',
       'creationDate',
       'updateDate',
       'completionDate',
       'workstream',
-      'testCaseName',
-      'assignee',
+      'testcaseName',
       'timestamp',
       'date',
       'week',
+      'dayOfWeek',
     ],
     measures: ['counter'],
+    // Each checked on a tenant (2026-12-13), as for Tasks.
+    ignoredFilters: {
+      name: filterBy('defectId', "the display id, e.g. '3-12'"),
+      projectName: filterBy('project', 'the project id'),
+      scopeName: filterBy('scope', 'the scope id'),
+      statusText: filterBy('defectStatus', "the code, e.g. 'CIPDFCTOPEN'"),
+      dueDate: groupBy('dueDate'),
+      creationDate: groupBy('creationDate'),
+      updateDate: groupBy('updateDate'),
+      completionDate: groupBy('completionDate'),
+      workstream: groupBy('workstream'),
+      testcaseName: filterBy('testcaseId', 'the id of the test case'),
+    },
     notes: [
-      'The status dimension is `defectStatus` here, not `status` (values CIPDFCTOPEN, ' +
-        'CIPDFCTINP, CIPDFCTBLK, CIPDFCTDONE).',
+      'The status dimension is `defectStatus` here, not `status`, and it holds the defect ' +
+        'sub-status (DFC_NEW, DFC_INP, DFC_RETEST_REQ, DFC_POSTPONE, DFC_CLOSED), not the task ' +
+        "status calm_list uses: on a tenant, defectStatus eq 'CIPDFCTOPEN' matched none of 11 " +
+        "open defects. group_by:'defectStatus,statusText' shows the values in use.",
+      'A filter on `priority` made the service answer 502 on a tenant; group_by it instead.',
       personalDataNote('assignee', 'calm-api.defects.personal.read'),
     ],
   },
@@ -248,9 +311,24 @@ export const ANALYTICS_PROVIDER_FIELDS: Record<string, ProviderFields> = {
       'timestamp',
       'date',
       'week',
+      'dayOfWeek',
     ],
     measures: ['counter'],
-    notes: [personalDataNote('responsible', 'calm-api.features.personal.read')],
+    // Each checked on a tenant (2026-12-13), as for Tasks.
+    ignoredFilters: {
+      projectName: filterBy('projectId', 'the project id'),
+      scopeName: filterBy('scopeId', 'the scope id'),
+      requirementName: filterBy('requirementId', 'the display id of the requirement'),
+      featureName: filterBy('featureId', "the display id, e.g. '6-14'"),
+      statusText: filterBy('status', "the code, e.g. 'IN_REALIZATION'"),
+    },
+    unmatchedFilters: {
+      priority: groupBy('priority'),
+    },
+    notes: [
+      'A breakdown comes back as one row per feature, not per group; calmcp adds them up.',
+      personalDataNote('responsible', 'calm-api.features.personal.read'),
+    ],
   },
   Requirements: {
     identity: 'GUID',
@@ -264,6 +342,8 @@ export const ANALYTICS_PROVIDER_FIELDS: Record<string, ProviderFields> = {
       'priority',
       'role',
       'approval',
+      'GUID',
+      'requirementId',
       'period',
       'resolution',
       'timeZone',
@@ -273,19 +353,33 @@ export const ANALYTICS_PROVIDER_FIELDS: Record<string, ProviderFields> = {
       'projectName',
       'scopeName',
       'name',
-      'GUID',
-      'requirementId',
       'statusText',
       'workstream',
       'process',
       'release',
       'tag',
+      'startDate',
       'plannedCompDate',
+      'actualCompDate',
       'timestamp',
       'date',
       'week',
+      'dayOfWeek',
     ],
     measures: ['counter'],
+    // Each checked on a tenant (2026-12-13), as for Tasks.
+    ignoredFilters: {
+      name: filterBy('requirementId', "the display id, e.g. '3-20'"),
+      projectName: filterBy('project', 'the project id'),
+      scopeName: filterBy('scope', 'the scope id'),
+      statusText: filterBy('status', "the code, e.g. 'IN_REALIZATION'"),
+      workstream: groupBy('workstream'),
+      process: groupBy('process'),
+      release: groupBy('release'),
+    },
+    unmatchedFilters: {
+      approval: groupBy('approval'),
+    },
     notes: [
       'Status values here are the requirement lifecycle codes (CREATED, IN_REALIZATION, ' +
         'APPROVED_FOR_DEPLOYMENT, CONFIRMED, TO_BE_APPROVED, BLOCKED, NOT_PLANNED).',

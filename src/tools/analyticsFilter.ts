@@ -83,8 +83,10 @@ function mentionsControl(filter: string, name: string): boolean {
 /**
  * The first of `fields` a `$filter` names outside its string literals, if any.
  *
- * Matched on a whole word and case-sensitively, as OData field names are: `type` does not match
- * `typeID`, and `'metricName'` inside a quoted value does not count.
+ * Matched on a whole word: `type` does not match `typeID`, and `'metricName'` inside a quoted
+ * value does not count. The case is ignored, as the service ignores it in `$filter` (verified on a
+ * tenant: `TYPEID eq 'CALMUS'` filters like `typeID`, and `Type` is dropped like `type`), so a
+ * differently cased name must not slip past.
  *
  * @param filter - The caller's `$filter`.
  * @param fields - Field names to look for.
@@ -93,7 +95,7 @@ function mentionsControl(filter: string, name: string): boolean {
 export function filterField(filter: string | undefined, fields: string[]): string | undefined {
   if (!filter) return undefined;
   const code = filter.replace(/'(?:[^']|'')*'/g, "''");
-  return fields.find((field) => new RegExp(`(?<![\\w.])${field}(?![\\w.])`).test(code));
+  return fields.find((field) => new RegExp(`(?<![\\w.])${field}(?![\\w.])`, 'i').test(code));
 }
 
 /** Analytics properties that set the time window or the output format, not a dimension. */

@@ -245,8 +245,20 @@ function fullCatalog(options: CalmResourcesOptions) {
     analyticsProviders: ANALYTICS_PROVIDERS,
     // Spec-only entries stay under their own topic: this answer goes to every client, and a field
     // list nobody has checked is not worth its tokens here.
+    // For the same reason the refused filters are listed by name only; what to use instead is
+    // in the refusal itself and under the provider's topic.
     analyticsProviderFields: Object.fromEntries(
-      Object.entries(ANALYTICS_PROVIDER_FIELDS).filter(([, fields]) => !fields.specOnly),
+      Object.entries(ANALYTICS_PROVIDER_FIELDS)
+        .filter(([, fields]) => !fields.specOnly)
+        .map(([name, { ignoredFilters, unmatchedFilters, ...fields }]) => [
+          name,
+          {
+            ...fields,
+            ...(ignoredFilters || unmatchedFilters
+              ? { refusedFilters: Object.keys({ ...ignoredFilters, ...unmatchedFilters }) }
+              : {}),
+          },
+        ]),
     ),
     analyticsProviderRequirements: ANALYTICS_PROVIDER_REQUIREMENTS,
     countingHint: COUNTING_HINT,
