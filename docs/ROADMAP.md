@@ -187,6 +187,95 @@ From the security review of 2026-11-11 (fixed there: #72, #73, #74):
 - Read the server version from `package.json` instead of syncing it into `src/server.ts`.
 - A pre-commit hook running Biome on staged files.
 
+## From the review of 2026-12-13
+
+Found in a review of the code base and a run against a tenant before the release after 1.3.2,
+and not fixed there (fixed: #123, #124, #125, #126). Roughly by weight within each group.
+
+Security and writes:
+
+- **Parallel `task_tags` calls lose an update.** Read, merge and write are not serialised per
+  task: two calls adding different tags both read the old list, and the later write wins. A queue
+  per task in the process; several instances and UI edits stay racy.
+- **The stale-check refusal prints the value that passes it.** The CONFLICT message of
+  `calm_update` names the current `modifiedAt`, so a model can resend its stale text with it
+  instead of reading again. Say only that it differs.
+- **The token request follows redirects** (`src/client/clientCredentials.ts`) and takes the token
+  the other host answers with; its body and the OAuth `error` text are read without a size limit,
+  and it ignores the caller's abort signal. `redirect: 'error'` and a bounded read.
+- **uuids are compared as written** in `src/tools/create.ts` (parent of a sub-task, requirement
+  link), while the schema accepts upper case: an upper-case id reads as "link not stored".
+- **Sign-in events of the OAuth proxy are not logged.** The logger adapter in
+  `src/transport/http.ts` has no `emitAudit`, so a refused client registration leaves no line.
+- **`Cross-Origin-Opener-Policy` on the OAuth pages.** helmet sends `same-origin`; the
+  xsuaa-auth readme says popup sign-in needs it unset. Check with one popup client.
+- **`CALM_DCR_SIGNING_SECRET` has no minimum length**, unlike the API key (32).
+- **Refusals that stop ordinary text.** `<a href="…?a=1&b=2">` is refused as the unknown entity
+  `&b`; an `<img src="data:…">` already in a description blocks every update of it.
+- **"null clears scope, responsible, release or workstream"** in the `calm_update` description
+  was never checked on a tenant.
+
+Reads and counts:
+
+- **A short page is taken as the last one** (`src/tools/paging.ts`). An endpoint that caps its
+  pages below 500 without a next link would be counted as complete after one page; SCIM
+  `totalResults` is not compared, and the REST walk advances by 500 whatever came back. No such
+  endpoint is known. On count paths, probe once past a short first page.
+- **"Every resource pages with top/skip" holds for 65 of 81 list resources.** `projects`,
+  `programs`, `workstreams`, `deliverables`, the team and the task child collections take neither
+  (README, `calm_list` description). Reword, or apply `top`/`skip` locally. Check on a tenant
+  with more than 100 projects whether `/projects` cuts its answer.
+- **Analytics filters on a field the provider does not have** (a typo) are flagged when
+  counting, not when listing rows; a filter dropped in part never equals the unfiltered count and
+  is never flagged. Refuse filter fields missing from a tenant-checked catalogue.
+- **`calm_resources` answers an unknown topic with the full catalogue** (50 KB), topics are
+  case-sensitive, and the examples for `ServiceLevels` and `MonitoringEvents` lack the filter
+  their own `requires` demands. `listResources` repeats one parameter list for every OData
+  resource: 28 KB that could be stated once.
+- **An unknown `timebox_id` answers "No records matched"** instead of naming the project's
+  timeboxes, as `timebox_name` does.
+- **`calm_get` for a task by display id** (`3-36`) passes Cloud ALM's 400 on; see "Display ids in
+  `calm_get`" above.
+- **Parameters taken without effect**: `group_limit` without `group_by`; `with_count` on
+  analytics returns the row count with no word that rows are not records.
+- **A breakdown by a multi-valued analytics dimension** (`tag`) counts a record once per value
+  and still says `unit: 'entities'` without `multiValued`.
+- **Spec defaults nobody states**: `bsm_events` covers the last 24 hours, `deployment_plans` the
+  active ones.
+- **The timebox filter holds up to 5000 full tasks** before filtering; filter per page.
+
+Client and errors:
+
+- **Every network failure reads "fetch failed".** The reason (ECONNREFUSED, ENOTFOUND, a
+  certificate) is in `error.cause`, which nothing reads; a wrong region and a proxy problem look
+  alike in `setup`, `doctor` and tool errors.
+- **The `code` of an OData error is not shortened**, unlike its message.
+- **A token whose lifetime is at most the refresh buffer is never cached**, so every request
+  fetches one. Cap the buffer at half the lifetime.
+- **`.` and `..` as a key leave the entity set** in the published client (`getOData`, `getRest`);
+  calmcp refuses them in its schemas, a user of `@consetto/calm-client` is not protected.
+- **`@consetto/calm-client` 0.1.0** has a change under "Unreleased" (`engines`): raise the
+  version before the next tag.
+
+Command line, documentation, release:
+
+- **`--port` without `--http` starts stdio** without a word; `--version` is not an option.
+- **README**: the "Run over HTTP" example exits with "needs authentication"; "see below" for
+  Docker points to nothing; "unset sends no CORS headers" does not hold for the OAuth routes of
+  the SDK. `.env.example` describes `CALM_UPDATE_ENABLED` as features only and lacks
+  `CALM_SERVICE_KEY`. The Node.js version is stated four ways (package.json, lock file,
+  `docs/XSUAA-AUTH-UPGRADE.md`, `src/nodeVersion.ts`).
+- **`setup` for Codex** misses the inline form (`[mcp_servers]` with `calmcp = {…}`) and appends
+  a second table.
+- **The wait for npm in `publish.yml`** asks `npm view`, which reads the package document; the
+  MCP Registry asks for the version's own address. If the two differ in time, publishing fails as
+  before and needs a rerun. Poll `registry.npmjs.org/<name>/<version>`.
+- **Rerunning "Release bundle" on a published tag** uploads with `--clobber` a bundle with new
+  zip timestamps, while the registry entry pins the old hash. Skip the upload unless the release
+  is a draft.
+- **Ignore lists differ**: `mta.yaml` leaves out `packages/`, `.cfignore` and `.dockerignore` do
+  not, and none leaves out a `consetto-calmcp-*.tgz` in the root.
+
 ## Not planned
 
 - **Operations writes with outside effects**: closing event situations (`/event-situations`, which
