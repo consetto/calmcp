@@ -176,7 +176,8 @@ describe('counting via calm_analytics', () => {
     expect(body.total).toBe(2);
     expect(body.unit).toBe('rows');
     expect(body.note).toContain('not records');
-    expect(body.note).toContain('calm_list');
+    // calm_list has no resource for most analytics providers, so pointing there misleads.
+    expect(body.note).not.toContain('calm_list');
   });
 
   it('pins the time window, echoes it, and labels the snapshot', async () => {
@@ -215,7 +216,7 @@ describe('counting via calm_analytics', () => {
       .intercept({
         path:
           `${ANALYTICS}/Tasks?$filter=` +
-          `${encodeURIComponent("(type eq 'User Story') and period eq 'C1D' and resolution eq 'D'")}` +
+          `${encodeURIComponent("(timeboxName eq 'Sprint 1') and period eq 'C1D' and resolution eq 'D'")}` +
           '&$select=taskGUID&$top=0&$count=true',
       })
       .reply(200, { '@count': 2710, value: [] });
@@ -228,7 +229,7 @@ describe('counting via calm_analytics', () => {
     const body = parse(
       await handleCalmAnalytics(makeClients(), {
         provider: 'Tasks',
-        filter: "type eq 'User Story'",
+        filter: "timeboxName eq 'Sprint 1'",
         count_only: true,
       }),
     ) as CountBody;
@@ -292,6 +293,94 @@ describe('counting via calm_analytics', () => {
       await handleCalmAnalytics(makeClients(), { provider: 'Tasks', top: 1, with_count: true }),
     ) as Record<string, unknown>;
     expect(body['@count']).toBe(9);
+  });
+
+  // Net connect is disabled and nothing is intercepted: any request would fail the call with a
+  // different error, so these prove the refusal happens before anything is sent.
+  it.each([
+    ['Metrics', "metricName eq 'ABAP.ShortDumps.Today'", 'metricId'],
+    ['Metrics', "contains(metricName,'Dumps')", 'metricId'],
+    ['Metrics', "serviceName eq 'S1'", 'serviceId'],
+    ['Tasks', "type eq 'User Story'", 'typeID'],
+  ])('refuses a %s filter the service drops: %s', async (provider, filter, instead) => {
+    for (const extra of [{ count_only: true }, { top: 5 }, {}]) {
+      const result = await handleCalmAnalytics(makeClients(), {
+        provider: provider as 'Metrics',
+        filter,
+        ...extra,
+      });
+      expect(result.isError).toBe(true);
+      expect(textOf(result)).toContain(instead);
+    }
+  });
+
+  it('does not mistake a longer field or a quoted value for a dropped filter', async () => {
+    const pool = agent.get(ORIGIN);
+    const filter = "typeID eq 'CALMUS' and name eq 'type'";
+    pool
+      .intercept({ path: `${ANALYTICS}/Tasks?$filter=${encodeURIComponent(filter)}&$top=1` })
+      .reply(200, { value: [{ id: 'a' }] });
+
+    const result = await handleCalmAnalytics(makeClients(), { provider: 'Tasks', filter, top: 1 });
+    expect(result.isError).toBeFalsy();
+  });
+
+  it('flags a dropped filter when counting rows of a provider without identity', async () => {
+    const window = "period eq 'L7D' and resolution eq 'D'";
+    const filtered = `(metricLabel eq 'L1') and ${window}`;
+    const rows = Array.from({ length: 3 }, (_, i) => ({ metricId: `m${i}` }));
+    const pool = agent.get(ORIGIN);
+    pool
+      .intercept({
+        path: `${ANALYTICS}/Metrics?$filter=${encodeURIComponent(filtered)}&$top=500&$skip=0`,
+      })
+      .reply(200, { value: rows });
+    pool
+      .intercept({
+        path: `${ANALYTICS}/Metrics?$filter=${encodeURIComponent(window)}&$top=0&$count=true`,
+      })
+      .reply(200, { '@count': 3, value: [] });
+
+    const body = parse(
+      await handleCalmAnalytics(makeClients(), {
+        provider: 'Metrics',
+        filter: "metricLabel eq 'L1'",
+        period: 'L7D',
+        count_only: true,
+      }),
+    ) as CountBody;
+    expect(body.total).toBe(3);
+    expect(body.unit).toBe('rows');
+    expect(body.filterVerified).toBe(false);
+    expect(body.note).toContain('ignored your filter');
+    expect(body.note).not.toContain('calm_list');
+  });
+
+  it('does not flag a row count that differs from the unfiltered one', async () => {
+    const window = "period eq 'L7D' and resolution eq 'D'";
+    const filtered = `(metricId eq 'm1') and ${window}`;
+    const pool = agent.get(ORIGIN);
+    pool
+      .intercept({
+        path: `${ANALYTICS}/Metrics?$filter=${encodeURIComponent(filtered)}&$top=500&$skip=0`,
+      })
+      .reply(200, { value: [{ metricId: 'm1' }] });
+    pool
+      .intercept({
+        path: `${ANALYTICS}/Metrics?$filter=${encodeURIComponent(window)}&$top=0&$count=true`,
+      })
+      .reply(200, { '@count': 409, value: [] });
+
+    const body = parse(
+      await handleCalmAnalytics(makeClients(), {
+        provider: 'Metrics',
+        filter: "metricId eq 'm1'",
+        period: 'L7D',
+        count_only: true,
+      }),
+    ) as CountBody;
+    expect(body.total).toBe(1);
+    expect(body.filterVerified).toBeUndefined();
   });
 });
 

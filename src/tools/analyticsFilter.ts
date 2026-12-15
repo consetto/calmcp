@@ -80,6 +80,22 @@ function mentionsControl(filter: string, name: string): boolean {
   return new RegExp(`\\b${name}\\b\\s+eq\\b`, 'i').test(filter);
 }
 
+/**
+ * The first of `fields` a `$filter` names outside its string literals, if any.
+ *
+ * Matched on a whole word and case-sensitively, as OData field names are: `type` does not match
+ * `typeID`, and `'metricName'` inside a quoted value does not count.
+ *
+ * @param filter - The caller's `$filter`.
+ * @param fields - Field names to look for.
+ * @returns The first field found, or undefined.
+ */
+export function filterField(filter: string | undefined, fields: string[]): string | undefined {
+  if (!filter) return undefined;
+  const code = filter.replace(/'(?:[^']|'')*'/g, "''");
+  return fields.find((field) => new RegExp(`(?<![\\w.])${field}(?![\\w.])`).test(code));
+}
+
 /** Analytics properties that set the time window or the output format, not a dimension. */
 const CONTROL_PROPERTIES = ['period', 'resolution', 'timeZone', 'firstWeekDay', 'timestampFormat'];
 

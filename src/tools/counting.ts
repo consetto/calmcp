@@ -354,20 +354,26 @@ export async function countAnalytics(
     }
   }
 
-  // Nothing catalogued for this provider: count rows, and say that is what they are.
+  // No identity or count measure for this provider: count rows, and say that is what they are.
   const tally = await pagedTally(keys, request.groupLimit, (options) =>
     fetchAllOData(clients, 'analytics', provider, { filter }, options),
   );
+  // Rows against rows: the baseline `$count` without `$select` counts the same data points. A
+  // capped walk is a floor, so equality with the baseline would prove nothing either way.
+  const warning = tally.complete
+    ? await filterWarning(clients, 'analytics', provider, request, tally.total)
+    : undefined;
   const rowNote =
-    `This provider has no identity field or count measure catalogued in calmcp, so this counts ` +
-    'analytics data points, not records. One record produces one row per combination of its ' +
-    'dimension values, so the true number of records is lower, possibly by a large factor. Use ' +
-    'calm_list for an exact count.';
+    'This counts analytics data points (rows), not records: calmcp knows no record identity or ' +
+    'count measure for this provider. One record produces one row per combination of its ' +
+    'dimension values and time bucket, so the number of records is lower, possibly by a large ' +
+    'factor.';
   return {
     ...base,
     ...tally,
     unit: 'rows',
-    note: [request.note, rowNote].filter(Boolean).join(' '),
+    ...(warning ? { filterVerified: false as const } : {}),
+    note: [noteFor(tally, request).note, rowNote, warning].filter(Boolean).join(' '),
   };
 }
 

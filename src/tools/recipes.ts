@@ -47,6 +47,20 @@ export const RECIPES: Recipe[] = [
     ],
   },
   {
+    question: 'What was the daily maximum of a monitoring metric per system last week?',
+    steps: [
+      "Find the metric id: calm_analytics({ provider: 'Metrics', group_by: 'metricName,metricId', " +
+        "period: 'L7D' })",
+      "Then: calm_analytics({ provider: 'Metrics', filter: \"metricId eq '<id>'\", period: " +
+        "'L7D', resolution: 'D', select: 'date,serviceName,valueMax' })",
+      'Filter by metricId, never by metricName: the service drops a metricName filter and ' +
+        'returns every metric, so calmcp refuses it.',
+      'Selecting only some dimensions plus a measure makes the service aggregate: one row per ' +
+        'system and day instead of one per metric label. valueSum and valueAvg work the same way.',
+      'Leave out metricLabel unless you need it: it is long and quickly fills the response.',
+    ],
+  },
+  {
     question: 'How many user stories are open in project X, by sprint?',
     steps: [
       "calm_list({ resource: 'tasks', project_name: 'X', task_type: 'CALMUS', status: " +
