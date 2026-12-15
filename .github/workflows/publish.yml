@@ -9,7 +9,8 @@
 # - npm: uploads that tarball with npm trusted publishing (GitHub OIDC, no token stored). Skipped
 #   when the version is already on npm, and for tags whose package.json predates `mcpName`.
 # - registry: writes server.json (scripts/registry-entry.mjs) for the npm package and the
-#   release's .mcpb bundle, and publishes it, again with GitHub OIDC. The namespace
+#   release's .mcpb bundle, waits until npm serves the new version (a few minutes after the
+#   publish), and publishes the entry, again with GitHub OIDC. The namespace
 #   io.github.consetto/* is granted because the run belongs to a repository of consetto.
 #
 # Trusted publishing is configured on npmjs.com for this repository and the file name
@@ -122,7 +123,8 @@ jobs:
     # After npm (the registry checks the npm package's mcpName), or when npm had nothing to do.
     if: always() && needs.pack.result == 'success' && (needs.npm.result == 'success' || needs.npm.result == 'skipped')
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Up to 10 of them waiting for npm.
+    timeout-minutes: 20
     permissions:
       contents: read
       # Proves to the registry that this run belongs to consetto/calmcp; nothing else uses it.
@@ -173,6 +175,27 @@ jobs:
             "$archive"
           tar xzf "$archive" mcp-publisher
           rm -f "$archive" "$archive.sigstore.json"
+
+      # npm takes a while to serve a version it has accepted ("being processed"), and the registry
+      # refuses an entry whose npm version it cannot find: 1.3.2 failed 22 s after the publish.
+      - name: Wait until npm serves the version
+        run: |
+          set -euo pipefail
+          spec="$(node -p "const p = require('./server.json').packages.find((p) => p.registryType === 'npm'); p ? p.identifier + '@' + p.version : ''")"
+          if [ -z "$spec" ]; then
+            echo "no npm package in this entry"
+            exit 0
+          fi
+          for attempt in $(seq 1 40); do
+            if npm view "$spec" version >/dev/null 2>&1; then
+              echo "npm serves ${spec}"
+              exit 0
+            fi
+            echo "npm does not serve ${spec} yet (attempt ${attempt} of 40)"
+            sleep 15
+          done
+          echo "::error::npm still does not serve ${spec} after 10 minutes; run this job again later"
+          exit 1
 
       - name: Publish
         run: |
