@@ -336,6 +336,35 @@ export function httpSettingsFromEnv(env: NodeJS.ProcessEnv, cliPort?: string): H
   };
 }
 
+/**
+ * Refuse an open HTTP endpoint together with a write switch.
+ *
+ * The open endpoint has no caller identity, so every caller counts as a writer (see
+ * `buildMcpServer`). It listens on 127.0.0.1 and checks the Host header, but anything else on the
+ * machine that reaches the port (another process, another user) could create and update in Cloud
+ * ALM. Writes need a caller calmcp can name: stdio, or HTTP behind XSUAA.
+ *
+ * @param open - Whether `/mcp` will be served without authentication.
+ * @param config - The Cloud ALM settings, for the write switches.
+ * @throws {ConfigError} When both are set.
+ */
+export function refuseOpenWrites(
+  open: boolean,
+  config: Pick<Config, 'writeEnabled' | 'updateEnabled'>,
+): void {
+  if (!open) return;
+  const switches = [
+    config.writeEnabled && 'CALM_WRITE_ENABLED',
+    config.updateEnabled && 'CALM_UPDATE_ENABLED',
+  ].filter(Boolean);
+  if (switches.length === 0) return;
+  throw ConfigError.invalid(
+    `CALM_HTTP_ALLOW_UNAUTHENTICATED=true cannot be combined with ${switches.join(' or ')}: ` +
+      'without authentication anything that reaches the port could change Cloud ALM. Use the ' +
+      'stdio transport for writes, or serve HTTP behind XSUAA.',
+  );
+}
+
 /** One origin as a browser sends it: scheme, host and optional port, nothing else. */
 const ORIGIN = /^https?:\/\/[a-z0-9.-]+(:\d{1,5})?$/i;
 

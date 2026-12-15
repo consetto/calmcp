@@ -8,7 +8,7 @@ import { CLIENTS } from './cli/clients.js';
 import { runDoctor } from './cli/doctor.js';
 import { terminalIo } from './cli/io.js';
 import { runSetup } from './cli/setup.js';
-import { Config, httpSettingsFromEnv, transportFromEnv } from './config.js';
+import { Config, httpSettingsFromEnv, refuseOpenWrites, transportFromEnv } from './config.js';
 import { loadEnvFile, unreadEnvFileHint } from './envFile.js';
 import { ConfigError } from './errors.js';
 import { createLogger } from './logging.js';
@@ -128,6 +128,7 @@ async function serve(options: CliOptions): Promise<void> {
           '127.0.0.1 without auth.',
       );
     }
+    refuseOpenWrites(open, config);
     if (xsuaaCredentials && !http.dcrSigningSecret) {
       // The XSUAA client secret changes with every `cf deploy`, which invalidates every client
       // registered before. Not required, so existing deployments keep starting.
