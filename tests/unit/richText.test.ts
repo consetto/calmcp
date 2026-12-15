@@ -230,6 +230,53 @@ describe('unsafeHtml', () => {
     expect(unsafeHtml("<a title=x data-x= ' data :x'>a</a>").join(' ')).toContain('javascript:');
   });
 
+  // A browser splits attributes at tab, LF, FF, CR and space only. `\s` also matches the
+  // characters below, so the checker read one harmless quoted value where the browser reads
+  // further attributes.
+  it.each([
+    ['U+00A0', '\u00a0'],
+    ['U+000B', '\u000b'],
+    ['U+FEFF', '\ufeff'],
+    ['U+2028', '\u2028'],
+    ['U+3000', '\u3000'],
+  ])('does not read %s as whitespace between attributes', (_name, char) => {
+    for (const html of [
+      `<img alt=${char}"a src='https://evil.example/t.gif' title=b">`,
+      `<p title=${char}"a style='background:url(https://evil.example/x)' lang=b">t</p>`,
+      `<p title=${char}"a id='x'onmouseover=alert(1) lang=b">h</p>`,
+      `<p title=a${char}lang="x style=background:url(//evil.example/x) dir=y">t</p>`,
+    ]) {
+      expect(unsafeHtml(html), html).not.toEqual([]);
+    }
+  });
+
+  it('still reads HTML whitespace between attributes', () => {
+    expect(unsafeHtml('<p\ttitle="a"\n\fstyle = "color:red"\r lang=en >t</p>')).toEqual([]);
+  });
+
+  it.each([
+    `<p>Steps</p><!-- ${serviceImage} -->`,
+    `<p>Steps</p><!DOCTYPE ${serviceImage}`,
+    `<p>Steps</p><![CDATA[ ${serviceImage} ]]>`,
+    `<p>Steps</p><? ${serviceImage}`,
+    `<p>Steps</p></ ${serviceImage}`,
+  ])('refuses what a browser reads as a comment: %s', (html) => {
+    expect(unsafeHtml(html).join(' ')).toContain('comments and declarations');
+  });
+
+  it('keeps closing tags and an empty one out of the comment check', () => {
+    expect(unsafeHtml('<p>a</p><br/><p>b</P></>')).toEqual([]);
+  });
+
+  it('counts an image only where a browser shows one', () => {
+    const src = 'src="/ui/imageServiceAPI/v1/getImage?imageId=abc"';
+    expect(imageKeys(`<img ${src}>`)).toEqual(['imageId:abc']);
+    expect(imageKeys(`<IMG\n${src}/>`)).toEqual(['imageId:abc']);
+    // Shown as text, and attributes of an end tag are ignored.
+    expect(imageKeys(`< img ${src}>`)).toEqual([]);
+    expect(imageKeys(`</img ${src}>`)).toEqual([]);
+  });
+
   it('does not take an image id from a foreign URL', () => {
     expect(imageKeys('<img src="https://evil.example/x?imageId=abc">')).toEqual([
       'src:https://evil.example/x?imageId=abc',

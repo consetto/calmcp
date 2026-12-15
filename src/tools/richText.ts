@@ -105,8 +105,28 @@ const PLAIN_ENTITIES: Record<string, string> = {
 /** Attributes whose value the browser uses to load something or to style: checked after decoding. */
 const LOADING_ATTRIBUTES = new Set(['style', 'href', 'src']);
 
+/**
+ * What HTML counts as whitespace between attributes: tab, line feed, form feed, carriage return and
+ * space. Not `\s`: that also matches U+00A0, U+000B, U+FEFF, U+2028 and more, which a browser
+ * reads as part of a name or value. With `\s`, `title=<U+00A0>"a style='…url(…)' lang=b"` was one
+ * harmless title here and a `style` attribute in the browser.
+ */
+const WS = '[\\t\\n\\f\\r ]';
+const NOT_WS = '\\t\\n\\f\\r ';
+
 /** One attribute, read from where the previous one ended (sticky), as a browser tokenises them. */
-const ATTRIBUTE = /\s*([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?|\s*\/|\s+/y;
+const ATTRIBUTE = new RegExp(
+  `${WS}*([^${NOT_WS}"'>/=]+)(?:${WS}*=${WS}*(?:"([^"]*)"|'([^']*)'|([^${NOT_WS}"'=<>\`]+)))?` +
+    `|${WS}*\\/|${WS}+`,
+  'y',
+);
+
+/**
+ * What a browser reads as a comment and therefore does not show: `<!-- -->`, `<!…>`, `<?…>`, and
+ * `</` before anything but a letter. Formatted text needs none of them, and a tag inside one is
+ * not a tag: an image "kept" there would be gone from what the user sees.
+ */
+const COMMENT_START = /<[!?]|<\/(?![a-z>])/i;
 
 /** A parsed tag. */
 interface Tag {
@@ -115,6 +135,12 @@ interface Tag {
   attributes: Map<string, string>;
   /** False when the attribute text could not be read to its end, e.g. after a stray `=`. */
   complete: boolean;
+  /**
+   * True for a start tag written as a browser needs it, `<name` with nothing in between. The
+   * checks also read `< name` and `</name` as tags, to refuse what they carry; a browser shows the
+   * first as text and ignores the attributes of the second.
+   */
+  opening: boolean;
 }
 
 /**
@@ -138,6 +164,7 @@ function tags(html: string): Tag[] {
     if (start && end !== -1) {
       found.push({
         name: (start[1] ?? '').toLowerCase(),
+        opening: start[0] === `<${start[1]}`,
         ...parseAttributes(html.slice(TAG_START.lastIndex, end)),
       });
       at = html.indexOf('<', end + 1);
@@ -205,7 +232,7 @@ function parseAttributes(text: string): { attributes: Map<string, string>; compl
 function imageSources(html: unknown): string[] {
   if (typeof html !== 'string') return [];
   return tags(html)
-    .filter((tag) => tag.name === 'img')
+    .filter((tag) => tag.name === 'img' && tag.opening)
     .map((tag) => decodeEntities(tag.attributes.get('src') ?? ''));
 }
 
@@ -313,6 +340,13 @@ export function unsafeHtml(html: unknown, current?: unknown): string[] {
         }
       }
     }
+  }
+
+  if (COMMENT_START.test(html)) {
+    problems.add(
+      'comments and declarations (<!-- -->, <!…>, <?…>, "</" before anything but a tag name) ' +
+        'are not allowed: a browser hides what is inside them',
+    );
   }
 
   // Second layer: the same patterns anywhere in the text, after decoding entities.
