@@ -353,9 +353,8 @@ describe('OAuth redirect URIs', () => {
     const own = 'https://global.consent.azure-apim.net/redirect/cr123-5fcalmcp-5f0123456789abcdef';
     const patterns = redirectPatterns({ CALM_OAUTH_REDIRECT_PATTERNS: own });
     expect(patterns).toContain(own);
-    expect(
-      patterns.filter((p) => p.startsWith('https://global.consent.azure-apim.net/')),
-    ).toEqual([own]);
+    const powerPlatform = 'https://global.consent.azure-apim.net/';
+    expect(patterns.filter((p) => p.startsWith(powerPlatform))).toEqual([own]);
   });
 });
 
