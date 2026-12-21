@@ -86,8 +86,15 @@ export async function handleCalmUpdate(
   }
   if (args.expected_modified_at === undefined) {
     return errorResult(
-      `${args.resource} needs expected_modified_at: the ${def.modifiedField} that calm_get ` +
+      `${args.resource} needs expected_modified_at: the ${stampName(def)} that calm_get ` +
         'returned when you read it. Without it calmcp cannot tell whether the object changed since.',
+    );
+  }
+
+  if (def.restPath && !isGuid(args.id)) {
+    return errorResult(
+      `${args.resource} needs the uuid of the object, which calm_list returns as id. A ` +
+        `${args.resource} cannot be looked up by its display id here.`,
     );
   }
 
@@ -96,18 +103,23 @@ export async function handleCalmUpdate(
   try {
     id = isGuid(args.id)
       ? args.id
-      : await uuidByDisplayId(clients, def.service, def.entitySet, args.resource, args.id);
-    current = (await clients.getOData(def.service, def.entitySet, id)) as Record_;
+      : await uuidByDisplayId(clients, def.service, entitySetOf(def), args.resource, args.id);
+    current = (await readObject(clients, def, id)) as Record_;
   } catch (error) {
     return errorResultFrom(error);
   }
 
-  const modifiedBefore = current[def.modifiedField];
-  if (modifiedBefore !== args.expected_modified_at) {
+  // A task that was never changed has no lastChangedTimestamp; its creation time stands in.
+  const stampField =
+    def.modifiedFallback && current[def.modifiedField] == null
+      ? def.modifiedFallback
+      : def.modifiedField;
+  const modifiedBefore = current[stampField];
+  if (modifiedBefore == null || modifiedBefore !== args.expected_modified_at) {
     return errorResult(
       // The current timestamp is left out on purpose: printed here, it lets a model resend its
       // stale change with it instead of reading what someone else changed.
-      `The ${args.resource} changed since it was read: its ${def.modifiedField} differs from ` +
+      `The ${args.resource} changed since it was read: its ${stampField} differs from ` +
         `${JSON.stringify(args.expected_modified_at)}. Read it again with calm_get, apply the ` +
         'change to the current values, and pass the timestamp calm_get returns.',
       'CONFLICT',
@@ -124,11 +136,12 @@ export async function handleCalmUpdate(
       message: 'Nothing to change: every field already holds the requested value.',
       uuid: id,
       displayId: current.displayId,
-      [def.modifiedField]: modifiedBefore,
+      [stampField]: modifiedBefore,
     });
   }
 
   const refused =
+    def.check?.(current, changes) ??
     unsafeProblems(def, current, changes) ??
     imageProblems(def, current, changes, args.remove_images ?? []);
   if (refused) return errorResult(refused);
@@ -148,7 +161,8 @@ export async function handleCalmUpdate(
     );
 
   try {
-    await clients.updateOData(def.service, def.entitySet, id, changes);
+    if (def.restPath) await clients.updateRest(def.service, def.restPath(id), changes);
+    else await clients.updateOData(def.service, entitySetOf(def), id, changes);
   } catch (error) {
     // A 2xx whose body could not be read was applied: carry on to the read-back below.
     if (!acceptedUnreadable(error)) {
@@ -167,15 +181,21 @@ export async function handleCalmUpdate(
   // Cloud ALM accepted the change: from here on the result says so, whatever happens next.
   let after: Record_ | undefined;
   try {
-    after = (await clients.getOData(def.service, def.entitySet, id)) as Record_;
+    after = (await readObject(clients, def, id)) as Record_;
   } catch {
     after = undefined;
   }
   const changeDetails = describe(after);
+  // Fields Cloud ALM moves along with the ones sent, such as a defect's sub-status when it is done.
+  const alongside = Object.fromEntries(
+    (def.coupledFields ?? [])
+      .filter((field) => !(field in changes) && after && !sameValue(current[field], after[field]))
+      .map((field) => [field, { before: current[field], after: after?.[field] }]),
+  );
   audit({
     ...entry,
     outcome: 'applied',
-    changes: changeDetails,
+    changes: { ...changeDetails, ...alongside },
     modifiedBefore,
     modifiedAfter: after?.[def.modifiedField],
   });
@@ -193,7 +213,28 @@ export async function handleCalmUpdate(
             `sent. Call calm_get for the stored values and the new ${def.modifiedField}.`,
         }),
     changes: changeDetails,
+    ...(Object.keys(alongside).length > 0 ? { alsoChangedByCloudAlm: alongside } : {}),
   });
+}
+
+/** The timestamp a caller passes as expected_modified_at, as a model reads it. */
+function stampName(def: UpdateResource): string {
+  return def.modifiedFallback
+    ? `${def.modifiedField} (or ${def.modifiedFallback} while ${def.modifiedField} is null)`
+    : def.modifiedField;
+}
+
+/** The entity set of an OData resource; a REST resource has none. */
+function entitySetOf(def: UpdateResource): string {
+  if (!def.entitySet) throw new Error(`${def.service} resource has neither entitySet nor restPath`);
+  return def.entitySet;
+}
+
+/** Read the object the way its API offers it. */
+function readObject(clients: CalmClients, def: UpdateResource, id: string): Promise<unknown> {
+  return def.restPath
+    ? clients.getRest(def.service, def.restPath(id))
+    : clients.getOData(def.service, entitySetOf(def), id);
 }
 
 /** Why a rich-text value is unsafe to store, or undefined when every field is clean. */

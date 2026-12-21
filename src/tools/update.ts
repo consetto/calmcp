@@ -9,13 +9,16 @@
 
 import { z } from 'zod';
 import type { ServiceName } from '../config.js';
-import { featureEditableFields } from './create.js';
+import { featureEditableFields, taskCreateFields } from './create.js';
 
-/** A `calm_update` resource: one OData entity set plus the fields a caller may change. */
+/** A `calm_update` resource: one OData entity or REST resource plus the fields a caller may change. */
 export interface UpdateResource {
   kind: 'patch';
   service: ServiceName;
-  entitySet: string;
+  /** OData resources: the entity set, read and patched by key; display ids are resolved. */
+  entitySet?: string;
+  /** REST resources: the path of one object, read with GET and changed with PATCH; uuid only. */
+  restPath?: (id: string) => string;
   /** Strict schema of the changes; every field optional, unknown ones rejected. */
   schema: z.ZodObject<z.ZodRawShape>;
   /**
@@ -25,6 +28,18 @@ export interface UpdateResource {
   richTextFields: string[];
   /** The field that changes on every save, compared against what the caller read. */
   modifiedField: string;
+  /**
+   * Compared instead while `modifiedField` is null: a task that was never changed has no
+   * `lastChangedTimestamp` (tenant, 2026-12-21).
+   */
+  modifiedFallback?: string;
+  /** Fields Cloud ALM may change on its own along with others; reported when they did. */
+  coupledFields?: string[];
+  /** A check against the object as read, e.g. a status that fits its type; a message refuses. */
+  check?: (
+    current: Record<string, unknown>,
+    changes: Record<string, unknown>,
+  ) => string | undefined;
   description: string;
 }
 
@@ -95,6 +110,101 @@ const featureUpdateSchema = z
   })
   .strict();
 
+/**
+ * Status codes per task type, from `TaskStatus` and `TaskSubStatus` of the Tasks spec. Cloud ALM
+ * refuses a code of another type with 400 (tenant, 2026-12-21); calmcp says which codes fit first.
+ */
+const TASK_STATUS_BY_TYPE: Record<string, readonly string[]> = {
+  CALMTASK: ['CIPTKOPEN', 'CIPTKINP', 'CIPTKREV', 'CIPTKBLK', 'CIPTKCLOSE', 'CIPTKNO'],
+  CALMST: ['CIPTKOPEN', 'CIPTKINP', 'CIPTKREV', 'CIPTKBLK', 'CIPTKCLOSE', 'CIPTKNO'],
+  CALMUS: ['CIPUSOPEN', 'CIPUSINP', 'CIPUSREV', 'CIPUSBLK', 'CIPUSCLOSE', 'CIPUSNO'],
+  CALMREQU: ['CIPREQUOPEN', 'CIPREQUINP', 'CIPREQUCLOSE', 'CIPREQUBLK', 'CIPREQUNO'],
+  CALMDEF: ['CIPDFCTOPEN', 'CIPDFCTINP', 'CIPDFCTBLK', 'CIPDFCTDONE'],
+  CALMRISK: ['CIPRIOPEN', 'CIPRIINP', 'CIPRIDONE'],
+};
+const TASK_SUB_STATUS_BY_TYPE: Record<string, readonly string[]> = {
+  CALMREQU: [
+    'CREATED',
+    'TO_BE_APPROVED',
+    'IN_PLANNING',
+    'IN_REALIZATION',
+    'APPROVED_FOR_DEPLOYMENT',
+    'SUCCESSFULLY_TESTED',
+    'CONFIRMED',
+    'BLOCKED',
+    'NOT_PLANNED',
+  ],
+  CALMDEF: ['DFC_NEW', 'DFC_INP', 'DFC_RETEST_REQ', 'DFC_POSTPONE', 'DFC_CLOSED'],
+};
+const ALL_TASK_STATUSES = [...new Set(Object.values(TASK_STATUS_BY_TYPE).flat())] as [
+  string,
+  ...string[],
+];
+const ALL_TASK_SUB_STATUSES = [...new Set(Object.values(TASK_SUB_STATUS_BY_TYPE).flat())] as [
+  string,
+  ...string[],
+];
+
+/**
+ * Fields of a task that `calm_update` may change. Tested on a tenant (2026-12-21): a PATCH changes
+ * only the fields it carries; `null` clears `assigneeId` and `dueDate`. Not offered as clearable:
+ * `timeboxId` (null is answered 200 and ignored) and `description` (null is stored as the text
+ * "null").
+ */
+const taskUpdateSchema = z
+  .object({
+    title: taskCreateFields.title.optional(),
+    description: taskCreateFields.description.describe(
+      "HTML rich-text description. Keep every <img> tag referencing Cloud ALM's image service",
+    ),
+    status: z
+      .enum(ALL_TASK_STATUSES)
+      .optional()
+      .describe(
+        'Status; the codes depend on the task type: CIPTK* project tasks and sub-tasks, CIPUS* ' +
+          'user stories, CIPREQU* requirements, CIPDFCT* defects, CIPRI* risks',
+      ),
+    subStatus: z
+      .enum(ALL_TASK_SUB_STATUSES)
+      .optional()
+      .describe(
+        'Requirements and defects only: the detailed status (CREATED, ..., DFC_NEW, ...). Cloud ' +
+          "ALM moves it along with status, and a requirement's must fit its approval state",
+      ),
+    priorityId: taskCreateFields.priorityId,
+    assigneeId: clearable(taskCreateFields.assigneeId.unwrap()).describe(
+      'User id of the assignee, a member of the project team. null removes the assignee',
+    ),
+    timeboxId: taskCreateFields.timeboxId.describe(
+      'UUID of the timebox (sprint) to move the task to; calm_list project_timeboxes. Cannot be removed',
+    ),
+    startDate: taskCreateFields.startDate,
+    dueDate: clearable(taskCreateFields.dueDate.unwrap()).describe(
+      'Planned completion date, YYYY-MM-DD. null removes it',
+    ),
+  })
+  .strict();
+
+/** Refuse a status or sub-status that does not fit the task's type, naming the ones that do. */
+function checkTaskStatus(
+  current: Record<string, unknown>,
+  changes: Record<string, unknown>,
+): string | undefined {
+  const type = String(current.type);
+  for (const [field, table] of [
+    ['status', TASK_STATUS_BY_TYPE],
+    ['subStatus', TASK_SUB_STATUS_BY_TYPE],
+  ] as const) {
+    if (changes[field] === undefined) continue;
+    const allowed = table[type];
+    if (!allowed) return `A task of type ${type} takes no ${field} through calm_update.`;
+    if (!allowed.includes(String(changes[field]))) {
+      return `${field} ${String(changes[field])} does not fit a task of type ${type}; use one of: ${allowed.join(', ')}.`;
+    }
+  }
+  return undefined;
+}
+
 /** An optional field that `null` clears, with the description saying so. */
 function clearable<T extends z.ZodType>(field: T) {
   return field
@@ -115,6 +225,22 @@ export const UPDATE_RESOURCES: Record<string, UpdateResource | TagUpdateResource
     description:
       'Change fields of an existing feature: title, HTML description, status, priority, scope, ' +
       'responsible, release, workstream',
+  },
+  task: {
+    kind: 'patch',
+    service: 'tasks',
+    restPath: (id) => `/tasks/${encodeURIComponent(id)}`,
+    schema: taskUpdateSchema,
+    richTextFields: ['description'],
+    modifiedField: 'lastChangedTimestamp',
+    modifiedFallback: 'createdTimestamp',
+    check: checkTaskStatus,
+    // Setting a defect done moves its sub-status to DFC_CLOSED; a requirement's status moves its
+    // sub-status (tenant, 2026-12-21).
+    coupledFields: ['status', 'subStatus'],
+    description:
+      'Change fields of an existing task of any type (by uuid): title, HTML description, status, ' +
+      'sub-status, priority, assignee, sprint, start and due date',
   },
   task_tags: {
     kind: 'tags',

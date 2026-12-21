@@ -130,7 +130,7 @@
     "calm_update_enabled": {
       "type": "boolean",
       "title": "Update Access (change existing features and task tags)",
-      "description": "Off by default. When on, Claude gets calm_update, which changes fields of EXISTING features (title, description, status, priority, ...). It refuses when the feature changed since Claude read it, and when a new description would remove an image, unless you confirm. It also adds and removes tags of tasks (user stories, defects, ...), leaving their other tags as they are. Nothing is ever deleted. The OAuth2 client needs the calm-api.features.write scope, and calm-api.tasks.write for tags.",
+      "description": "Off by default. When on, Claude gets calm_update, which changes fields of EXISTING features and tasks (title, description, status, priority, assignee, ...). It refuses when the object changed since Claude read it, and when a new description would remove an image, unless you confirm. It also adds and removes tags of tasks (user stories, defects, ...), leaving their other tags as they are. Nothing is ever deleted. The OAuth2 client needs the calm-api.features.write scope, and calm-api.tasks.write for tasks and tags.",
       "default": false,
       "required": false
     }

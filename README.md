@@ -329,13 +329,14 @@ Example:
 Changing an existing object can lose what creating one cannot: a newer edit made in the Cloud ALM
 UI, or images in a rich-text description. calmcp therefore offers updates only behind their own
 switch, `CALM_UPDATE_ENABLED=true` (or **Update Access** in the Claude Desktop extension), separate
-from write access, and only for features and the tags of tasks so far. [docs/UPDATES.md](docs/UPDATES.md) has the
+from write access, and only for features, tasks and the tags of tasks so far. [docs/UPDATES.md](docs/UPDATES.md) has the
 analysis behind this: which objects the Cloud ALM APIs can change at all (documents cannot), and
 where images live.
 
 | Tool | Resource | Fields it may change | Cloud ALM call |
 | --- | --- | --- | --- |
 | `calm_update` | `feature` | `title`, `description` (HTML), `statusCode`, `priorityCode`, `scopeId`, `responsibleId`, `releaseId`, `workstreamId` | `PATCH /calm-features/v1/Features/{uuid}` |
+| `calm_update` | `task` | `title`, `description` (HTML), `status`, `subStatus`, `priorityId`, `assigneeId`, `timeboxId`, `startDate`, `dueDate` | `PATCH /calm-tasks/v1/tasks/{uuid}` |
 | `calm_update` | `task_tags` | the tags of a task of any type: `add` and `remove` | `POST /calm-tasks/v1/tasks/updateTags` |
 
 Every `feature` call goes through the same checks, in order ([task tags](#tags-of-a-task) have
@@ -382,9 +383,29 @@ one removed through `remove_images`. If a tenant still answers that 500, nothing
 (`modifiedAt` stays the same), calmcp reports that the update may not have been applied, and the
 description has to be changed in the Cloud ALM UI.
 
+**Tasks.** The `task` resource goes through the same checks, with these differences (checked on a
+tenant, 2026-12-21):
+
+- `id` is the task's uuid; the Tasks API has no lookup by display id.
+- `expected_modified_at` is the task's `lastChangedTimestamp`. A task that was never changed has
+  none, so its `createdTimestamp` stands in until the first change.
+- `status` and `subStatus` must fit the task type (`CIPTK*` for project tasks and sub-tasks,
+  `CIPUS*` user stories, `CIPREQU*` requirements, `CIPDFCT*` defects, `CIPRI*` risks; a
+  sub-status for requirements and defects only). calmcp refuses another type's code and names the
+  ones that fit.
+- `null` clears `assigneeId` and `dueDate`. It is refused for `timeboxId`, which Cloud ALM answers
+  with 200 and leaves unchanged, and for `description`, which it would store as the text `null`.
+  An empty `assigneeId` is refused too: Cloud ALM stores it as an empty assignee.
+- Status and sub-status move together: setting a defect done moves its sub-status to
+  `DFC_CLOSED`, a requirement's status moves its sub-status, and a requirement's sub-status must
+  fit its approval state. A field Cloud ALM changed along with the ones sent is listed under
+  `alsoChangedByCloudAlm` in the answer and in the audit entry.
+- The assignee must be a member of the project team, spelled as Cloud ALM has it
+  (`calm_list({ resource: "team_roles", team_id })`); Cloud ALM refuses anyone else.
+
 Like `calm_create`, `calm_update` is offered over HTTP only to callers with the `Writer` scope
 (role collection `CALMCP_Editor`), and the OAuth2 client needs `calm-api.features.write` for
-features and `calm-api.tasks.write` for task tags.
+features and `calm-api.tasks.write` for tasks and task tags.
 
 Example:
 

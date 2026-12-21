@@ -6,7 +6,20 @@ described on the [GitHub releases page](https://github.com/consetto/calmcp/relea
 
 ## Unreleased
 
+### Added
+
+- **`calm_update` for tasks** (resource `task`): title, HTML description, status, sub-status,
+  priority, assignee, sprint, start and due date of a task of any type, through
+  `PATCH /calm-tasks/v1/tasks/{id}`, with the checks features have (change check, allowlist, image
+  guard, audit). A status or sub-status that does not fit the task type is refused before sending;
+  `null` clears the assignee and the due date and is refused where Cloud ALM would ignore it
+  (sprint) or store it as text (description). A status or sub-status Cloud ALM moved along with
+  the change is listed under `alsoChangedByCloudAlm`. Needs `calm-api.tasks.write`.
+
 ### Fixed
+
+- The `timeboxId` of a new task named the list resource `timeboxes`, which does not exist; it is
+  `project_timeboxes`.
 
 - **The stale-check refusal of `calm_update` no longer prints the current `modifiedAt`.** A model
   could resend its outdated change with that value instead of reading again; the message now says

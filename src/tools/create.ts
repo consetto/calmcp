@@ -597,7 +597,9 @@ const taskCreateSchema = z
     reviewerId: z.string().min(1).max(255).optional().describe('User id of the reviewer'),
     startDate: isoDate.optional().describe('Start date, YYYY-MM-DD'),
     dueDate: isoDate.optional().describe('Planned completion date, YYYY-MM-DD'),
-    timeboxId: uuid.optional().describe('UUID of the timebox (sprint); calm_list timeboxes'),
+    timeboxId: uuid
+      .optional()
+      .describe('UUID of the timebox (sprint); calm_list project_timeboxes'),
     releaseId: uuid.optional().describe('UUID of the release'),
     scopeId: uuid.optional().describe('UUID of the process scope'),
     deliverableId: uuid.optional().describe('UUID of the deliverable; calm_list deliverables'),
@@ -730,6 +732,9 @@ const taskCreateSchema = z
   });
 
 /** A comment on an existing task. `taskId` goes into the path, `text` is the body. */
+/** The fields of a new task, for `calm_update`'s task allowlist, which reuses some of them. */
+export const taskCreateFields = taskCreateSchema.shape;
+
 const taskCommentCreateSchema = z
   .object({
     taskId: uuid.describe('UUID of the task (incl. defect, user story) to comment on'),

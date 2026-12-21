@@ -247,7 +247,7 @@ function registerUpdate(
   server.registerTool(
     'calm_update',
     {
-      title: 'Change a SAP Cloud ALM feature or the tags of a task',
+      title: 'Change a SAP Cloud ALM feature or task',
       // Changes an existing record; repeating the same change leaves it as it is.
       annotations: {
         readOnlyHint: false,
@@ -257,10 +257,11 @@ function registerUpdate(
       },
       description:
         'Change fields of an EXISTING SAP Cloud ALM feature (title, HTML description, status, ' +
-        'priority, scope, responsible, release, workstream). First read it with calm_get and ' +
-        'pass its uuid and modifiedAt as expected_modified_at; the update is refused if it ' +
+        'priority, scope, responsible, release, workstream) or task of any type (title, HTML ' +
+        'description, status, priority, assignee, sprint, dates). First read it with calm_get and ' +
+        'pass its uuid and timestamp as expected_modified_at; the update is refused if it ' +
         'changed since. Send only the fields to change in "changes"; null clears scope, ' +
-        'responsible, release or workstream. A description change that drops an image (<img> ' +
+        'responsible, release, workstream, assignee or due date. A description change that drops an image (<img> ' +
         "tag) is refused unless remove_images names it, which needs the user's confirmation; " +
         'scripts, event handlers and foreign images are always refused. Confirm every change ' +
         'with the user before calling. Returns each changed field before and after. ' +
