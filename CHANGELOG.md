@@ -6,6 +6,23 @@ described on the [GitHub releases page](https://github.com/consetto/calmcp/relea
 
 ## Unreleased
 
+### Added
+
+- **Cross-library values of the 2026-11-30 specs** for `calm_create` (Applications 1.0.5,
+  Configurations 1.0.3, Developments 1.0.5, Interfaces 1.0.5): application types `APP_AI_AGENT`
+  and `APP_WEB_CLIENT_UI`, configuration type `CFG_WORKFLOW`, configuration activity types
+  `CONF_ACT_FIORI_APPLICATION` and `CONF_ACT_CBC_SSCUI`, 26 more development types (CDS, RAP, CAP,
+  Web Dynpro and others), and on interfaces `interfaceUsageFrequencyCode`,
+  `interfaceUsageScheduleCode`, `interfaceDataFlowDirectionCode` and `interfaceExecutionModeCode`.
+  Each was created and read back on a tenant.
+
+### Changed
+
+- The default development type named in the `xlib_development` schema is `DEV_BTP_APP_EXTENSION`,
+  which Cloud ALM now assigns. `DEV_FUNCTION_MODULE`, `ODATA_V2` and `ODATA_V4` are deprecated:
+  still accepted, and the schema says that Cloud ALM stores them as `DEV_FUNCTION_GROUP` and
+  `ODATA`.
+
 ### Fixed
 
 - **The stale-check refusal of `calm_update` no longer prints the current `modifiedAt`.** A model
