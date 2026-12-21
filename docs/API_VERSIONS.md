@@ -23,9 +23,8 @@ it has not changed. What moves between refreshes is the *spec revision* of each 
 | CALM_XLIB_CON | 1.0.3 | Cross-Library Configurations | `/calm-crosslibraryconfigurations/v1` |
 | CALM_XLIB_INT | 1.0.5 | Cross-Library Interfaces | `/calm-crosslibraryinterfaces/v1` |
 
-Specs last compared with the SAP Business Accelerator Hub on **2026-12-21**; every spec in the
-package carries the hub date **2026-11-30**. Byte for byte, only the four cross-library specs
-changed since the 2026-10-28 pull:
+Spec state of **2026-11-30** (SAP Business Accelerator Hub). Since the 2026-10-28 pull, only the
+four cross-library specs changed:
 
 - **Applications 1.0.5**: application types `APP_AI_AGENT` and `APP_WEB_CLIENT_UI`.
 - **Configurations 1.0.3**: configuration type `CFG_WORKFLOW`, activity types
