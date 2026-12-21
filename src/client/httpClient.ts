@@ -162,7 +162,7 @@ export class CalmHttpClient {
     for (;;) {
       // Wait for the limiter first, then ask for the token: a long wait must not outlast the token.
       await this.options.rateLimiter?.acquire(cancel);
-      const context = await this.auth.authorize();
+      const context = await this.auth.authorize(cancel);
       const { baseUrl, headers } = context;
       const url = `${baseUrl}${SERVICE_PATHS[this.service]}${endpoint}${query}`;
       this.logger.debug({ url }, `${method} request`);

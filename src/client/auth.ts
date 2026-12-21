@@ -27,10 +27,12 @@ export interface AuthProvider {
   /**
    * Resolve the base URL and auth headers for the next request, refreshing tokens as needed.
    *
+   * @param signal - The caller's cancellation. A provider stops waiting for a token when it fires;
+   *   a token request shared with other callers may still finish and be cached.
    * @returns The {@link AuthContext} to apply to the request.
    * @throws {AuthError} If a token cannot be obtained.
    */
-  authorize(): Promise<AuthContext>;
+  authorize(signal?: AbortSignal): Promise<AuthContext>;
 
   /**
    * Forget a cached token, after Cloud ALM refused it (401) before its stated expiry, e.g. when

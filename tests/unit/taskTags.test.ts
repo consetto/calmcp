@@ -64,6 +64,39 @@ describe('calm_update task_tags', () => {
     return sent;
   };
 
+  it('runs parallel calls on one task one after the other, so no added tag is lost', async () => {
+    // A tenant in miniature: reads answer the stored list, a write replaces it. Each read answers
+    // late, so two calls that are not serialised would both read the old list and the second
+    // write would drop the first call's tag.
+    let stored = ['Team: Blue'];
+    const pool = agent.get(ORIGIN);
+    pool
+      .intercept({ path: TASK })
+      .reply(200, () => task(stored))
+      .persist();
+    pool
+      .intercept({ path: UPDATE_TAGS, method: 'POST' })
+      .reply(200, (request) => {
+        const body = JSON.parse(String(request.body)) as { tags: string[] };
+        stored = body.tags;
+        return body;
+      })
+      .persist();
+    const slow = clients();
+    const getRest = slow.getRest.bind(slow);
+    slow.getRest = (async (...args: Parameters<typeof getRest>) => {
+      const answer = await getRest(...args);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return answer;
+    }) as typeof slow.getRest;
+    const results = await Promise.all([
+      handleCalmUpdate(slow, call({ add: ['Wave: One'] })),
+      handleCalmUpdate(slow, call({ add: ['Wave: Two'] })),
+    ]);
+    expect(results.every((result) => !result.isError)).toBe(true);
+    expect(stored).toEqual(['Team: Blue', 'Wave: One', 'Wave: Two']);
+  });
+
   it('sends the whole list: the tags that stay, in their stored spelling, plus the new ones', async () => {
     read(['Wave: One', 'Team: Blue']);
     const sent = write();

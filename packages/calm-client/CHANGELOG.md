@@ -7,6 +7,10 @@ interface.
 
 - `engines` says Node.js `>=22.19.0` instead of `>=22`: undici 8, which the client uses, needs it and
   fails to load on 22.14 and older.
+- The token request of `ClientCredentialsAuthProvider` no longer follows a redirect (an
+  `AuthError` names the status), reads at most 256 KB of the answer, and `authorize(signal)` stops
+  waiting when the caller's signal fires. `AuthProvider.authorize` takes the signal as an optional
+  parameter; the HTTP clients pass theirs.
 
 ## 0.1.0
 

@@ -125,6 +125,54 @@ describe('ClientCredentialsAuthProvider', () => {
       await expect(provider.authorize()).rejects.toThrow(/Token response/);
     });
 
+    it('refuses a redirected token request instead of following it', async () => {
+      // Only the first host is intercepted: following the redirect would hit disabled net connect
+      // with another error, and taking a token from there would pass the test.
+      agent
+        .get('https://acme.authentication.eu10.hana.ondemand.com')
+        .intercept({ path: '/oauth/token', method: 'POST' })
+        .reply(307, '', { headers: { location: 'https://elsewhere.example/oauth/token' } });
+      agent
+        .get('https://elsewhere.example')
+        .intercept({ path: '/oauth/token', method: 'POST' })
+        .reply(200, { access_token: 'foreign', expires_in: 3600 });
+      const provider = new ClientCredentialsAuthProvider(oauthConfig(), logger);
+      await expect(provider.authorize()).rejects.toThrow(/redirected \(status 307\)/);
+    });
+
+    it('refuses a token response larger than a token endpoint sends', async () => {
+      agent
+        .get('https://acme.authentication.eu10.hana.ondemand.com')
+        .intercept({ path: '/oauth/token', method: 'POST' })
+        .reply(200, JSON.stringify({ access_token: 'x'.repeat(300 * 1024), expires_in: 3600 }));
+      const provider = new ClientCredentialsAuthProvider(oauthConfig(), logger);
+      await expect(provider.authorize()).rejects.toThrow(/Token response could not be read/);
+    });
+
+    it('stops waiting for a token when the caller cancels, and still caches it', async () => {
+      agent
+        .get('https://acme.authentication.eu10.hana.ondemand.com')
+        .intercept({ path: '/oauth/token', method: 'POST' })
+        .reply(200, { access_token: 'tok-late', expires_in: 3600 })
+        .delay(50);
+      const provider = new ClientCredentialsAuthProvider(oauthConfig(), logger);
+      const controller = new AbortController();
+      const cancelled = provider.authorize(controller.signal);
+      const waiting = provider.authorize();
+      controller.abort(new Error('cancelled by the caller'));
+      await expect(cancelled).rejects.toThrow(/cancelled by the caller/);
+      // The other caller still gets the shared token, and the cache answers without a request.
+      expect((await waiting).headers.Authorization).toBe('Bearer tok-late');
+      expect((await provider.authorize()).headers.Authorization).toBe('Bearer tok-late');
+    });
+
+    it('throws at once for a caller already cancelled', async () => {
+      const provider = new ClientCredentialsAuthProvider(oauthConfig(), logger);
+      const controller = new AbortController();
+      controller.abort(new Error('gone'));
+      await expect(provider.authorize(controller.signal)).rejects.toThrow(/gone/);
+    });
+
     it('throws AuthError on a failed token request', async () => {
       agent
         .get('https://acme.authentication.eu10.hana.ondemand.com')

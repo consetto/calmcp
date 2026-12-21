@@ -24,6 +24,7 @@ import { describeError, updateDisabled } from '../errors.js';
 import { uuidByDisplayId } from './displayId.js';
 import { errorResult, errorResultFrom, invalidPayloadResult, jsonResult } from './result.js';
 import { droppedImages, imageKeys, unsafeHtml } from './richText.js';
+import { sameValue } from './sameValue.js';
 import type { calmUpdateShape } from './schemas.js';
 import type { Record_ } from './shape.js';
 import { handleTaskTags } from './taskTags.js';
@@ -104,10 +105,11 @@ export async function handleCalmUpdate(
   const modifiedBefore = current[def.modifiedField];
   if (modifiedBefore !== args.expected_modified_at) {
     return errorResult(
-      `The ${args.resource} changed since it was read: ${def.modifiedField} is now ` +
-        `${JSON.stringify(modifiedBefore)}, the call expected ` +
+      // The current timestamp is left out on purpose: printed here, it lets a model resend its
+      // stale change with it instead of reading what someone else changed.
+      `The ${args.resource} changed since it was read: its ${def.modifiedField} differs from ` +
         `${JSON.stringify(args.expected_modified_at)}. Read it again with calm_get, apply the ` +
-        'change to the current values, and pass the new timestamp.',
+        'change to the current values, and pass the timestamp calm_get returns.',
       'CONFLICT',
     );
   }
@@ -192,11 +194,6 @@ export async function handleCalmUpdate(
         }),
     changes: changeDetails,
   });
-}
-
-/** Equal as JSON values; Cloud ALM returns the same scalars it accepts. */
-function sameValue(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 }
 
 /** Why a rich-text value is unsafe to store, or undefined when every field is clean. */

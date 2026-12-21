@@ -23,6 +23,22 @@ described on the [GitHub releases page](https://github.com/consetto/calmcp/relea
   still accepted, and the schema says that Cloud ALM stores them as `DEV_FUNCTION_GROUP` and
   `ODATA`.
 
+### Fixed
+
+- **The stale-check refusal of `calm_update` no longer prints the current `modifiedAt`.** A model
+  could resend its outdated change with that value instead of reading again; the message now says
+  only that the timestamp differs and to read the object with `calm_get`.
+- **The OAuth token request does not follow redirects** (it would have used a token from another
+  host, and a 307 or 308 would have sent the client secret there), reads at most 256 KB of the
+  answer, and stops waiting when the tool call is cancelled.
+- **Upper-case uuids in `calm_create`** are compared without regard to case: a requirement link or
+  sub-task parent sent in upper case was reported as not stored, or as stored differently, because
+  Cloud ALM answers in lower case. The same holds for the change check of `calm_update`.
+- **Parallel `task_tags` updates of one task no longer lose a tag.** Calls on the same task run one
+  after the other within the process; two calls adding different tags both read the old list
+  before, and the later write dropped the earlier tag. Other instances and edits in the Cloud ALM
+  UI can still interleave.
+
 ## 1.4.0
 
 `calm_analytics` refuses the questions Cloud ALM's Analytics service would answer wrongly, and

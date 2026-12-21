@@ -195,26 +195,17 @@ From the security review of 2026-11-11 (fixed there: #72, #73, #74):
 ## From the review of 2026-12-13
 
 Found in a review of the code base and a run against a tenant before the release after 1.3.2,
-and not fixed there (fixed: #123, #124, #125, #126). Roughly by weight within each group.
+and not fixed there (fixed: #123, #124, #125, #126; the stale-check message, the token request,
+upper-case uuids and parallel `task_tags` calls in 1.4.1). Roughly by weight within each group.
 
 Security and writes:
 
-- **Parallel `task_tags` calls lose an update.** Read, merge and write are not serialised per
-  task: two calls adding different tags both read the old list, and the later write wins. A queue
-  per task in the process; several instances and UI edits stay racy.
-- **The stale-check refusal prints the value that passes it.** The CONFLICT message of
-  `calm_update` names the current `modifiedAt`, so a model can resend its stale text with it
-  instead of reading again. Say only that it differs.
-- **The token request follows redirects** (`src/client/clientCredentials.ts`) and takes the token
-  the other host answers with; its body and the OAuth `error` text are read without a size limit,
-  and it ignores the caller's abort signal. `redirect: 'error'` and a bounded read.
-- **uuids are compared as written** in `src/tools/create.ts` (parent of a sub-task, requirement
-  link), while the schema accepts upper case: an upper-case id reads as "link not stored".
 - **Sign-in events of the OAuth proxy are not logged.** The logger adapter in
   `src/transport/http.ts` has no `emitAudit`, so a refused client registration leaves no line.
 - **`Cross-Origin-Opener-Policy` on the OAuth pages.** helmet sends `same-origin`; the
   xsuaa-auth readme says popup sign-in needs it unset. Check with one popup client.
-- **`CALM_DCR_SIGNING_SECRET` has no minimum length**, unlike the API key (32).
+- **`CALM_DCR_SIGNING_SECRET` has no minimum length**, unlike the API key (32). Refusing a short
+  one stops a running deployment, so it waits for a minor release.
 - **Refusals that stop ordinary text.** `<a href="…?a=1&b=2">` is refused as the unknown entity
   `&b`; an `<img src="data:…">` already in a description blocks every update of it.
 - **"null clears scope, responsible, release or workstream"** in the `calm_update` description
