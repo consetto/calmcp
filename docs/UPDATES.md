@@ -27,8 +27,10 @@ Implemented on this basis:
   stored as the text "null" for `description`; an empty `assigneeId` is stored as such; unknown
   fields are ignored. Status and sub-status are coupled (a done defect becomes `DFC_CLOSED`, a
   requirement's status moves its sub-status, a requirement's sub-status must fit its approval
-  state), so the answer lists what Cloud ALM changed alongside. A sample of 130 task descriptions held no image; the image guard applies
-  anyway. The other objects are not covered yet.
+  state), so the answer lists what Cloud ALM changed alongside. Risks have sub-statuses the spec does not list (`RI_OPEN`, `RI_INP`, `RI_MTG`), which move
+  the same way. A sample of 130 task descriptions held no image. With an image (copied from a
+  feature) in a task description, a change that keeps it was answered 403 and nothing saved;
+  dropping it through `remove_images` worked.
 - **Tags of tasks** (`calm_update` resource `task_tags`), with the add and remove interface of
   point 5 below. Checked on a tenant on 2026-11-11: `POST /tasks/updateTags` replaces the list,
   creates a tag that does not exist, and works for every task type. It answers 200 with an echo of

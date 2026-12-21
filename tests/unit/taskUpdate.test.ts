@@ -200,6 +200,30 @@ describe('calm_update task', () => {
     expect(errorOf(result).message).toContain('imageId:aaa');
   });
 
+  it('names the image service, not a scope, when Cloud ALM refuses a description with images', async () => {
+    const withImage = `<p>a</p>${img('aaa')}`;
+    read({ ...stored, description: withImage });
+    agent.get(ORIGIN).intercept({ path: TASK, method: 'PATCH' }).reply(403, '');
+    const audit: UpdateAuditEntry[] = [];
+    const result = await handleCalmUpdate(
+      clients(),
+      call({ description: `<p>b</p>${img('aaa')}` }),
+      (entry) => audit.push(entry),
+    );
+    expect(errorOf(result).error).toBe('FORBIDDEN');
+    expect(errorOf(result).message).toContain('contains images');
+    expect(textOf(result)).not.toContain('calm-api.tasks.write');
+    // Refused before processing: nothing to audit.
+    expect(audit).toEqual([]);
+  });
+
+  it('keeps the scope hint for a 403 on a change without images', async () => {
+    read();
+    agent.get(ORIGIN).intercept({ path: TASK, method: 'PATCH' }).reply(403, '');
+    const result = await handleCalmUpdate(clients(), call({ title: 'New' }));
+    expect(textOf(result)).toContain('calm-api.tasks.write');
+  });
+
   it('refuses active content in a description', async () => {
     read();
     const result = await handleCalmUpdate(

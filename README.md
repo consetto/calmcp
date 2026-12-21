@@ -400,6 +400,10 @@ tenant, 2026-12-21):
   `DFC_CLOSED`, a requirement's status moves its sub-status, and a requirement's sub-status must
   fit its approval state. A field Cloud ALM changed along with the ones sent is listed under
   `alsoChangedByCloudAlm` in the answer and in the audit entry.
+- **Descriptions with images.** On a test tenant (2026-12-21) Cloud ALM answered 403 to a task
+  description that keeps an image, and saved nothing; removing the image through `remove_images`
+  worked. calmcp then says so instead of pointing to a missing scope. The image in that test was
+  first stored on a feature; an image pasted into the task in the UI was not tested.
 - The assignee must be a member of the project team, spelled as Cloud ALM has it
   (`calm_list({ resource: "team_roles", team_id })`); Cloud ALM refuses anyone else.
 

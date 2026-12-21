@@ -12,7 +12,8 @@ narrow what it partly does, and remove what it completes. Link the PR or analysi
 - **More task fields in `calm_update`**: scope, deliverable, story points, effort, approval state
   of requirements, the risk fields, and clearing a sprint (Cloud ALM ignores `timeboxId: null`).
   Each needs its own check on a tenant. Also display ids for `task`, with a lookup through the
-  task list.
+  task list, and a check whether a task description with an image pasted in the UI can be changed
+  (one copied from a feature answers 403).
 - **Display ids in `calm_get` for documents, process nodes and test cases**, with the lookup
   `calm_create` already uses (only features take one today).
 - **Check the spec-only analytics catalogues on a tenant with monitoring data** (Jobs, Exceptions,

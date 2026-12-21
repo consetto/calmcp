@@ -20,7 +20,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { z } from 'zod';
 import type { CalmClients } from '../calm/index.js';
 import { isGuid } from '../calm/odata.js';
-import { describeError, updateDisabled } from '../errors.js';
+import { ApiError, describeError, updateDisabled } from '../errors.js';
 import { uuidByDisplayId } from './displayId.js';
 import { errorResult, errorResultFrom, invalidPayloadResult, jsonResult } from './result.js';
 import { droppedImages, imageKeys, unsafeHtml } from './richText.js';
@@ -166,6 +166,15 @@ export async function handleCalmUpdate(
   } catch (error) {
     // A 2xx whose body could not be read was applied: carry on to the read-back below.
     if (!acceptedUnreadable(error)) {
+      if (imagesRefused(error, def, changes)) {
+        return errorResult(
+          'Cloud ALM refused to save a description that contains images (403); nothing was ' +
+            `saved and the ${args.resource} is unchanged. Changes without the description are ` +
+            'accepted, so this is not a missing scope. Send the other fields without the ' +
+            'description, or edit the description in the Cloud ALM UI.',
+          'FORBIDDEN',
+        );
+      }
       if (!outcomeUnknown(error)) return errorResultFrom(error);
       audit({ ...entry, outcome: 'unknown', changes: describe(), modifiedBefore });
       const info = describeError(error);
@@ -215,6 +224,24 @@ export async function handleCalmUpdate(
     changes: changeDetails,
     ...(Object.keys(alongside).length > 0 ? { alsoChangedByCloudAlm: alongside } : {}),
   });
+}
+
+/**
+ * Whether Cloud ALM answered 403 to a change carrying rich text with images. It does so for a task
+ * description that keeps an image, while the same call without the description passes (tenant,
+ * 2026-12-21, with an image first stored on a feature); features answered the same way until
+ * November 2026. The generic 403 hint, a missing write scope, would send an operator the wrong way.
+ */
+function imagesRefused(
+  error: unknown,
+  def: UpdateResource,
+  changes: Record<string, unknown>,
+): boolean {
+  return (
+    error instanceof ApiError &&
+    error.status === 403 &&
+    def.richTextFields.some((field) => imageKeys(changes[field]).length > 0)
+  );
 }
 
 /** The timestamp a caller passes as expected_modified_at, as a model reads it. */
