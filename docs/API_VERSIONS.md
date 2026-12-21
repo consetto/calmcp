@@ -18,21 +18,38 @@ it has not changed. What moves between refreshes is the *spec revision* of each 
 | CALM_PM | 1.1.0 | Process Scopes | `/calm-processmanagement/v1` |
 | CALM_PMGE | 1.0.0 | Custom Processes | `/calm-processauthoring/v1` |
 | CALM_TM_PLAN | 1.0.2 | Test Plans *(BETA)* | `/calm-testmanagement-testplans/v1` |
-| CALM_XLIB_APP | 1.0.4 | Cross-Library Applications | `/calm-crosslibraryapplications/v1` |
-| CALM_XLIB_DEV | 1.0.4 | Cross-Library Developments | `/calm-crosslibrarydevelopments/v1` |
-| CALM_XLIB_CON | 1.0.2 | Cross-Library Configurations | `/calm-crosslibraryconfigurations/v1` |
-| CALM_XLIB_INT | 1.0.3 | Cross-Library Interfaces | `/calm-crosslibraryinterfaces/v1` |
+| CALM_XLIB_APP | 1.0.5 | Cross-Library Applications | `/calm-crosslibraryapplications/v1` |
+| CALM_XLIB_DEV | 1.0.5 | Cross-Library Developments | `/calm-crosslibrarydevelopments/v1` |
+| CALM_XLIB_CON | 1.0.3 | Cross-Library Configurations | `/calm-crosslibraryconfigurations/v1` |
+| CALM_XLIB_INT | 1.0.5 | Cross-Library Interfaces | `/calm-crosslibraryinterfaces/v1` |
 
-Specs last pulled from the SAP Business Accelerator Hub on **2026-10-28**; every spec in the
-package carries the hub date **2026-10-08**. Changes since the 2026-09-21 pull:
+Spec state of **2026-11-30** (SAP Business Accelerator Hub). Since the 2026-10-28 pull, only the
+four cross-library specs changed:
+
+- **Applications 1.0.5**: application types `APP_AI_AGENT` and `APP_WEB_CLIENT_UI`.
+- **Configurations 1.0.3**: configuration type `CFG_WORKFLOW`, activity types
+  `CONF_ACT_FIORI_APPLICATION` and `CONF_ACT_CBC_SSCUI`; priority and readiness are listed on
+  configurations and no longer on configuration activities.
+- **Developments 1.0.5**: 26 more development types; `DEV_FUNCTION_MODULE` left the enum ("replaced
+  by FUNCTION_GROUP"); the default type is `DEV_BTP_APP_EXTENSION` instead of
+  `DEV_CUSTOM_FIORI_APPLICATION`.
+- **Interfaces 1.0.5**: `ODATA_V2` and `ODATA_V4` left the enum ("replaced by ODATA"); new fields
+  `interfaceUsageFrequencyCode`, `interfaceUsageScheduleCode`, `interfaceDataFlowDirectionCode`,
+  `interfaceExecutionModeCode`, each with a code list (`InterfaceUsageFrequencies`, ...) and a
+  navigation (`toInterfaceUsageFrequency`, ...). calmcp does not list these four code lists: the
+  codes are plain words, and the `calm_list` resource enum is at its size budget.
+
+Checked on a tenant (2026-12-21): every new value is stored as sent; a development created without
+a type gets `DEV_BTP_APP_EXTENSION`; `DEV_FUNCTION_MODULE` is stored as `DEV_FUNCTION_GROUP` and
+`ODATA_V4` as `ODATA`. calmcp still accepts the three deprecated values.
+
+Previous pull (2026-10-28, hub date 2026-10-08), changes since 2026-09-21:
 
 - **Process Hierarchy 1.3.0**: hierarchy nodes have an `ownerId` (selectable, sortable).
 - **Analytics 1.1.0**: a new provider `ConfigurationChecks`; tags renamed without spaces
   (`StatusEvents`, `QualityGates`, ...). calmcp does not offer `ConfigurationChecks` yet.
 - `us20` added to the region list of Status Events, Features, Process Scopes, Custom Processes and
   Analytics, which the previous pull still lacked.
-- Unchanged: Tasks, Projects, Test Cases, Test Plans, Documents, Landscape, Test Automation and the
-  four cross-library services.
 
 The package also holds APIs calmcp does not call; their specs are kept in `YAML/` for reference:
 `CALM_ANALYTICS` (REST analytics), `CALM_ITSM`, `CALM_SR` (service requests), `CALM_LOGS`,

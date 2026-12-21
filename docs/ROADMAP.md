@@ -93,6 +93,11 @@ From the architecture review of 2026-11-05, in the order proposed.
   scope it needs is not documented. `document_approval_states` answers 404 on a tenant whose
   `$metadata` lists it.
 
+- **Deprecated cross-library types** (2026-11-30 specs): `DEV_FUNCTION_MODULE`, `ODATA_V2` and
+  `ODATA_V4` left the enums and Cloud ALM rewrites them to `DEV_FUNCTION_GROUP` and `ODATA`.
+  calmcp 1.4.x still accepts them; drop them in a minor release, or when Cloud ALM starts to
+  refuse them. See docs/API_VERSIONS.md.
+
 - **Fit and Gap sub-classifications are being discontinued.** The Cloud ALM Tasks app announces
   (seen 2026-10-28) that sub-classifications under Fit and Gap will be deleted from requirements
   and user stories in an upcoming release; the classifications stay. When the Tasks spec drops
