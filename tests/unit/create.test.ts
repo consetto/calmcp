@@ -397,6 +397,72 @@ describe('handleCalmCreate', () => {
     expect(sent).toEqual(data);
   });
 
+  it('sends the type codes and interface fields of the November 2026 specs', async () => {
+    const cases: [string, string, Record<string, unknown>][] = [
+      [
+        'xlib_application',
+        '/api/calm-crosslibraryapplications/v1/Applications',
+        { title: 'Agent', applicationTypeCode: 'APP_AI_AGENT' },
+      ],
+      [
+        'xlib_configuration',
+        '/api/calm-crosslibraryconfigurations/v1/Configurations',
+        { title: 'Flow', configurationTypeCode: 'CFG_WORKFLOW' },
+      ],
+      [
+        'xlib_configuration_activity',
+        '/api/calm-crosslibraryconfigurations/v1/ConfigurationActivities',
+        { title: 'SSCUI', configurationActivityTypeCode: 'CONF_ACT_CBC_SSCUI' },
+      ],
+      [
+        'xlib_development',
+        '/api/calm-crosslibrarydevelopments/v1/Developments',
+        { title: 'ZI_PAYMENT', developmentTypeCode: 'DEV_CDS_VIEW_ENTITY' },
+      ],
+      [
+        'xlib_interface',
+        '/api/calm-crosslibraryinterfaces/v1/Interfaces',
+        {
+          title: 'Payments out',
+          interfaceTypeCode: 'MCP_SERVER',
+          interfaceUsageFrequencyCode: 'FREQUENTLY',
+          interfaceUsageScheduleCode: 'REAL_TIME',
+          interfaceDataFlowDirectionCode: 'OUTGOING',
+          interfaceExecutionModeCode: 'ASYNCHRONOUS',
+        },
+      ],
+    ];
+    for (const [resource, path, data] of cases) {
+      let sent: unknown;
+      agent
+        .get(ORIGIN)
+        .intercept({
+          path,
+          method: 'POST',
+          body: (body) => {
+            sent = JSON.parse(body);
+            return true;
+          },
+        })
+        .reply(201, { uuid: resource });
+      const result = await handleCalmCreate(makeClients({ writeEnabled: true }), {
+        resource,
+        data,
+      });
+      expect(result.isError, resource).toBeFalsy();
+      expect(sent).toEqual(data);
+    }
+  });
+
+  it('refuses a value outside the new interface enums before sending', async () => {
+    const result = await handleCalmCreate(makeClients({ writeEnabled: true }), {
+      resource: 'xlib_interface',
+      data: { title: 'x', interfaceExecutionModeCode: 'PARALLEL' },
+    });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('interfaceExecutionModeCode');
+  });
+
   it('rejects a classification code outside the spec enum, and one an entity does not carry', async () => {
     const clients = makeClients({ writeEnabled: true });
     const bad = await handleCalmCreate(clients, {
