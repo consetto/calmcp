@@ -15,6 +15,7 @@ import { type Confirmation, CREATE_RESOURCES, type CreateResource } from './crea
 import { uuidByDisplayId } from './displayId.js';
 import { errorResult, errorResultFrom, invalidPayloadResult, jsonResult } from './result.js';
 import { imageKeys, unsafeHtml } from './richText.js';
+import { sameValue } from './sameValue.js';
 import type { calmCreateShape } from './schemas.js';
 import { acceptedUnreadable, outcomeUnknown } from './writeOutcome.js';
 
@@ -215,9 +216,7 @@ function createdSummary(
   const fields = Object.keys(sent).filter((field) => !confirmation?.omit.includes(field));
   const differs = fields.filter(
     (field) =>
-      field in stored &&
-      !Array.isArray(sent[field]) &&
-      JSON.stringify(stored[field]) !== JSON.stringify(sent[field]),
+      field in stored && !Array.isArray(sent[field]) && !sameValue(stored[field], sent[field]),
   );
   return {
     created: true,

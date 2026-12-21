@@ -135,6 +135,18 @@ describe('calm_create task_requirement_link', () => {
     expect(errorOf(result).message).toContain('already assigned to this requirement');
   });
 
+  it('refuses a repeat named in upper case as a conflict, without POSTing', async () => {
+    // The schema accepts upper case, Cloud ALM answers in lower case: still the same requirement.
+    const lower = 'abcdef01-2345-4678-9abc-def012345678';
+    const upper = lower.toUpperCase();
+    get(`${TASKS}/${TASK}`, { id: TASK, projectId: PROJECT, type: 'CALMUS' });
+    get(`${TASKS}/${upper}`, { id: lower, projectId: PROJECT, type: 'CALMREQU' });
+    get(`${TASKS}/${TASK}/relations`, [{ id: 'r-1', type: '10', relationTaskId: lower }]);
+    const result = await link({ taskId: TASK, requirementId: upper });
+    expect(errorOf(result)).toMatchObject({ error: 'CONFLICT' });
+    expect(errorOf(result).message).toContain('already assigned to this requirement');
+  });
+
   it('refuses a task that already has another requirement, naming it, without POSTing', async () => {
     ends({ type: 'CALMUS' }, { type: 'CALMREQU' }, [
       { id: 'r-1', type: 10, relationTaskId: OTHER },
@@ -278,6 +290,34 @@ describe('calm_create task with a requirement as parentId', () => {
     expect(body).toMatchObject({ created: true, requirement: { linked: 'unknown' } });
     expect(body.note).toContain('unknown');
     expect(body.note).toContain('Do not create the task again');
+    expect(body.storedDiffersFromSent).toBeUndefined();
+  });
+
+  it('confirms a link sent with an upper-case parentId, which Cloud ALM stores in lower case', async () => {
+    const lower = 'abcdef01-2345-4678-9abc-def012345678';
+    posted({ type: 'CALMTASK', parentId: null });
+    agent
+      .get(ORIGIN)
+      .intercept({ path: `${TASKS}/${lower.toUpperCase()}` })
+      .reply(200, { id: lower, type: 'CALMREQU', displayId: '3-52' });
+    relationsAre([{ id: 'r-1', type: '10', relationTaskId: lower }]);
+    const body = parse(await create(data({ parentId: lower.toUpperCase() }))) as Record<
+      string,
+      unknown
+    >;
+    expect(body).toMatchObject({ created: true, requirement: { linked: true } });
+    expect(body.note).toBeUndefined();
+  });
+
+  it('does not report an upper-case parentId of a sub-task as stored differently', async () => {
+    const lower = 'abcdef01-2345-4678-9abc-def012345678';
+    posted({ type: 'CALMST', parentId: lower });
+    const body = parse(
+      await create(data({ type: 'CALMST', parentId: lower.toUpperCase() })),
+    ) as Record<string, unknown> & { set: Record<string, unknown> };
+    // Confirmed by the echo: no read of the relations, no note, no difference reported.
+    expect(body.set.parentId).toBe(lower);
+    expect(body.note).toBeUndefined();
     expect(body.storedDiffersFromSent).toBeUndefined();
   });
 

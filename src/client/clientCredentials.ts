@@ -27,6 +27,12 @@ export interface ClientCredentialsSettings {
   tokenBufferMs(): number;
 }
 
+/**
+ * The most of a token response read, in bytes. A token with many scopes is a few kilobytes; an
+ * endpoint answering more is not the authorization server.
+ */
+const MAX_TOKEN_RESPONSE_BYTES = 256 * 1024;
+
 /** An OAuth2 token response from the SAP authorization server. */
 interface TokenResponse {
   access_token: string;
@@ -70,7 +76,7 @@ export class ClientCredentialsAuthProvider implements AuthProvider {
   }
 
   /** @inheritdoc */
-  async authorize(): Promise<AuthContext> {
+  async authorize(signal?: AbortSignal): Promise<AuthContext> {
     const baseUrl = this.config.apiBaseUrl();
 
     if (this.config.sandbox) {
@@ -80,7 +86,7 @@ export class ClientCredentialsAuthProvider implements AuthProvider {
       return { baseUrl, headers: { APIKey: this.config.apiKey } };
     }
 
-    const token = await this.getToken();
+    const token = await this.getToken(signal);
     return { baseUrl, headers: { Authorization: `Bearer ${token}` } };
   }
 
@@ -93,16 +99,24 @@ export class ClientCredentialsAuthProvider implements AuthProvider {
 
   /**
    * Return a cached token if still valid, otherwise fetch a fresh one. Calls arriving while a fetch
-   * is running wait for it instead of starting their own.
+   * is running wait for it instead of starting their own. A caller whose signal fires stops waiting;
+   * the shared fetch goes on for the others, bounded by its own timeout.
    */
-  private async getToken(): Promise<string> {
+  private async getToken(signal?: AbortSignal): Promise<string> {
     if (this.cached && Date.now() < this.cached.expiresAt) {
       return this.cached.token;
     }
+    signal?.throwIfAborted();
     this.pending ??= this.fetchToken().finally(() => {
       this.pending = undefined;
     });
-    return this.pending;
+    if (!signal) return this.pending;
+    const pending = this.pending;
+    return new Promise<string>((resolve, reject) => {
+      const onAbort = () => reject(signal.reason);
+      signal.addEventListener('abort', onAbort, { once: true });
+      pending.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+    });
   }
 
   /** Perform the OAuth2 client-credentials grant and cache the result. */
@@ -128,6 +142,9 @@ export class ClientCredentialsAuthProvider implements AuthProvider {
           'Content-Type': 'application/x-www-form-urlencoded',
         },
         body: 'grant_type=client_credentials',
+        // A redirect is not followed: the token another host answers with would be used for every
+        // request, and a 307 or 308 would resend the client secret there.
+        redirect: 'manual',
         signal: AbortSignal.timeout(this.config.timeoutMs()),
         ...(this.dispatcher ? { dispatcher: this.dispatcher } : {}),
       });
@@ -135,8 +152,16 @@ export class ClientCredentialsAuthProvider implements AuthProvider {
       throw new AuthError(`Token request error: ${(error as Error).message}`);
     }
 
+    if (response.status >= 300 && response.status < 400) {
+      await response.body?.cancel();
+      throw new AuthError(
+        `Token request was redirected (status ${response.status}); a redirect is not followed. ` +
+          'Check the token URL.',
+      );
+    }
+
     if (!response.ok) {
-      const body = await response.text().catch(() => '');
+      const body = await readLimited(response).catch(() => '');
       throw new AuthError(
         `Token request failed with status ${response.status}: ${tokenErrorDetail(body)}`,
       );
@@ -144,7 +169,7 @@ export class ClientCredentialsAuthProvider implements AuthProvider {
 
     let data: TokenResponse;
     try {
-      data = (await response.json()) as TokenResponse;
+      data = JSON.parse(await readLimited(response)) as TokenResponse;
     } catch (error) {
       throw new AuthError(`Token response could not be read: ${(error as Error).message}`);
     }
@@ -158,6 +183,32 @@ export class ClientCredentialsAuthProvider implements AuthProvider {
     this.logger.debug({ expiresAt }, 'OAuth2 token acquired');
     return data.access_token;
   }
+}
+
+/**
+ * The response body as text, at most {@link MAX_TOKEN_RESPONSE_BYTES}; a longer body is an error.
+ */
+async function readLimited(response: Response): Promise<string> {
+  const declared = Number(response.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > MAX_TOKEN_RESPONSE_BYTES) {
+    await response.body?.cancel();
+    throw new Error(`larger than ${MAX_TOKEN_RESPONSE_BYTES / 1024} KB`);
+  }
+  if (!response.body) return '';
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_TOKEN_RESPONSE_BYTES) {
+      await reader.cancel();
+      throw new Error(`larger than ${MAX_TOKEN_RESPONSE_BYTES / 1024} KB`);
+    }
+    chunks.push(value);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
 /**

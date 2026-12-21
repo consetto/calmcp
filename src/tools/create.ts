@@ -21,6 +21,7 @@ import { isGuid, odataString } from '../calm/odata.js';
 import type { ServiceName } from '../config.js';
 import { type ErrorCode, LookupError } from '../errors.js';
 import { DISPLAY_ID } from './displayId.js';
+import { sameId } from './sameValue.js';
 
 // ---------------------------------------------------------------------------------------------
 // Shared fragments
@@ -796,7 +797,7 @@ const taskRelationSchema = z
     relationTaskId: uuid.describe('UUID of the related task, defect or user story'),
   })
   .strict()
-  .refine((relation) => relation.taskId !== relation.relationTaskId, {
+  .refine((relation) => !sameId(relation.taskId, relation.relationTaskId), {
     path: ['relationTaskId'],
     message: 'a task cannot be related to itself',
   });
@@ -812,7 +813,7 @@ const taskRequirementLinkSchema = z
     requirementId: uuid.describe('UUID of the requirement (a task of type CALMREQU)'),
   })
   .strict()
-  .refine((link) => link.taskId !== link.requirementId, {
+  .refine((link) => !sameId(link.taskId, link.requirementId), {
     path: ['requirementId'],
     message: 'a task cannot be assigned to itself',
   });
@@ -891,7 +892,7 @@ async function requirementLinkRefusal(
   const parent = (relations as { type?: unknown; relationTaskId?: unknown }[]).find(
     (relation) => String(relation?.type) === '10',
   );
-  if (parent?.relationTaskId === requirementId) {
+  if (sameId(parent?.relationTaskId, requirementId)) {
     return {
       message: 'The task is already assigned to this requirement. Nothing was sent.',
       code: 'CONFLICT',
@@ -934,7 +935,7 @@ async function confirmTaskParent(
 ): Promise<Confirmation | undefined> {
   const parentId = sent.parentId;
   const task = (created ?? {}) as { id?: unknown; parentId?: unknown };
-  if (typeof parentId !== 'string' || task.parentId === parentId) return undefined;
+  if (typeof parentId !== 'string' || sameId(task.parentId, parentId)) return undefined;
 
   // What the parent is, for the name of the entry. Not needed for the verdict, so a failure is fine.
   const parent = (await clients
@@ -968,7 +969,7 @@ async function confirmTaskParent(
     };
   }
   const linked = (relations as { type?: unknown; relationTaskId?: unknown }[]).some(
-    (relation) => String(relation?.type) === '10' && relation?.relationTaskId === parentId,
+    (relation) => String(relation?.type) === '10' && sameId(relation?.relationTaskId, parentId),
   );
   if (linked) {
     return {

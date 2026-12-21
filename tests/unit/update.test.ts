@@ -180,7 +180,9 @@ describe('handleCalmUpdate', () => {
       .reply(200, { ...stored, modifiedAt: '2026-09-30T08:00:00Z' });
     const result = await handleCalmUpdate(clients(), call({ title: 'New' }));
     expect(errorOf(result)).toMatchObject({ error: 'CONFLICT' });
-    expect(errorOf(result).message).toContain('2026-09-30T08:00:00Z');
+    // The message must not hand over the value that passes the check without a fresh read.
+    expect(errorOf(result).message).not.toContain('2026-09-30T08:00:00Z');
+    expect(errorOf(result).message).toContain('calm_get');
   });
 
   it('sends nothing when every field already holds the requested value', async () => {

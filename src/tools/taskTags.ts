@@ -110,6 +110,38 @@ export async function handleTaskTags(
     );
   }
 
+  return withTaskLock(id, () => applyTags(clients, def, args, add, remove, audit));
+}
+
+/**
+ * The tag calls per task waiting in this process, so a read, merge and write does not interleave
+ * with another one on the same task: two calls adding different tags would both read the old list,
+ * and the later write would drop the earlier tag. Other instances and edits in the UI stay racy.
+ */
+const tagQueues = new Map<string, Promise<unknown>>();
+
+async function withTaskLock<T>(id: string, run: () => Promise<T>): Promise<T> {
+  const key = id.toLowerCase();
+  const previous = tagQueues.get(key) ?? Promise.resolve();
+  const current = previous.catch(() => undefined).then(run);
+  tagQueues.set(key, current);
+  try {
+    return await current;
+  } finally {
+    if (tagQueues.get(key) === current) tagQueues.delete(key);
+  }
+}
+
+/** Read the task's tags, merge add and remove into them, write the list, read it back. */
+async function applyTags(
+  clients: CalmClients,
+  def: TagUpdateResource,
+  args: CalmUpdateArgs,
+  add: string[],
+  remove: string[],
+  audit: (entry: UpdateAuditEntry) => void,
+): Promise<CallToolResult> {
+  const { resource, id } = args;
   let task: Record_;
   let before: string[];
   try {
