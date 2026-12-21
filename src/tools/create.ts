@@ -303,7 +303,15 @@ export const xlibApplicationCreateSchema = z
   .object({
     ...xlibBase,
     applicationTypeCode: z
-      .enum(['FIORI_ACTION', 'PROGID', 'TRANID', 'PWEBLINKKEY', 'APP_CUSTOM_EXTENSION'])
+      .enum([
+        'FIORI_ACTION',
+        'PROGID',
+        'TRANID',
+        'PWEBLINKKEY',
+        'APP_CUSTOM_EXTENSION',
+        'APP_AI_AGENT',
+        'APP_WEB_CLIENT_UI',
+      ])
       .optional()
       .describe('Application type (default FIORI_ACTION)'),
     applicationId: z.string().max(255).optional().describe('Technical application id'),
@@ -335,6 +343,7 @@ const xlibConfigurationCreateSchema = z
         'SCENARIO_INDEPENDENT_CONFIG',
         'WRICEFS',
         'BUSINESS_ROLE',
+        'CFG_WORKFLOW',
       ])
       .optional()
       .describe('Configuration type (default AUTHORIZATION)'),
@@ -350,7 +359,14 @@ const xlibConfigurationActivityCreateSchema = z
     url: xlibBase.url,
     ownerId: xlibBase.ownerId,
     configurationActivityTypeCode: z
-      .enum(['ROLE', 'PROGRAM', 'TRANSACTION', 'IMG_ACTIVITY'])
+      .enum([
+        'ROLE',
+        'PROGRAM',
+        'TRANSACTION',
+        'IMG_ACTIVITY',
+        'CONF_ACT_FIORI_APPLICATION',
+        'CONF_ACT_CBC_SSCUI',
+      ])
       .optional()
       .describe('Activity type (default IMG_ACTIVITY)'),
     objectId: z
@@ -373,26 +389,63 @@ const xlibConfigurationActivityCreateSchema = z
   })
   .strict();
 
+/**
+ * Development types of Developments 1.0.5 (hub 2026-11-30). `DEV_FUNCTION_MODULE` left the spec
+ * there; it is still accepted so that 1.4.x does not refuse what it accepted before, and Cloud ALM
+ * stores it as `DEV_FUNCTION_GROUP` (tenant, 2026-12-21).
+ */
+const DEVELOPMENT_TYPE_CODES = [
+  'DEV_ABAP_INTERFACE',
+  'DEV_ABAP_PROXY_OBJECT',
+  'DEV_ABAP_WEBDYNPRO_APPLICATION',
+  'DEV_ABAP_WEBDYNPRO_COMPONENT',
+  'DEV_ADOBE_FORM',
+  'DEV_BEHAVIOR_DEFINITION',
+  'DEV_BTP_APP_EXTENSION',
+  'DEV_CAP_DATA_MODEL',
+  'DEV_CAP_SERVICE',
+  'DEV_CDS_ACCESS_CONTROL',
+  'DEV_CDS_METADATA_EXTENSION',
+  'DEV_CDS_VIEW_ENTITY',
+  'DEV_CLASSIC_BADI_IMPLEMENTATION',
+  'DEV_CLASS_INTERFACE',
+  'DEV_CUSTOM_FIORI_APPLICATION',
+  'DEV_DATA_ELEMENT',
+  'DEV_DOMAIN',
+  'DEV_ENHANCEMENT_IMPLEMENTATION',
+  'DEV_EVENT_HANDLER',
+  'DEV_EXTERNAL_API_EVENT',
+  'DEV_EXTRA_WORKBENCH_OBJECT',
+  'DEV_FUNCTION_GROUP',
+  'DEV_IDOC_EXTENSION_SEGMENT',
+  'DEV_INCLUDE',
+  'DEV_LOCK_OBJECT',
+  'DEV_MESSAGE_CLASS',
+  'DEV_PACKAGE',
+  'DEV_PROGRAM',
+  'DEV_RAP_BUSINESS_OBJECT',
+  'DEV_SEARCH_HELP',
+  'DEV_SERVICE_BINDING',
+  'DEV_SERVICE_DEFINITION',
+  'DEV_STRUCTURE',
+  'DEV_SUBROUTINE',
+  'DEV_TABLE',
+  'DEV_TABLE_TYPE',
+  'DEV_TRANSACTION',
+  'DEV_VIEW',
+  'DEV_FUNCTION_MODULE',
+] as const;
+
 const xlibDevelopmentCreateSchema = z
   .object({
     ...xlibBase,
     developmentTypeCode: z
-      .enum([
-        'DEV_BTP_APP_EXTENSION',
-        'DEV_CLASS_INTERFACE',
-        'DEV_CLASSIC_BADI_IMPLEMENTATION',
-        'DEV_CUSTOM_FIORI_APPLICATION',
-        'DEV_ENHANCEMENT_IMPLEMENTATION',
-        'DEV_EXTRA_WORKBENCH_OBJECT',
-        'DEV_FUNCTION_GROUP',
-        'DEV_FUNCTION_MODULE',
-        'DEV_PACKAGE',
-        'DEV_PROGRAM',
-        'DEV_TABLE',
-        'DEV_TRANSACTION',
-      ])
+      .enum(DEVELOPMENT_TYPE_CODES)
       .optional()
-      .describe('Development type (default DEV_CUSTOM_FIORI_APPLICATION)'),
+      .describe(
+        'Development type (default DEV_BTP_APP_EXTENSION). DEV_FUNCTION_MODULE is deprecated and ' +
+          'stored as DEV_FUNCTION_GROUP',
+      ),
     developmentId: z.string().max(255).optional().describe('Technical development object id'),
     packageName: z.string().max(255).optional().describe('ABAP package of the development object'),
     ...systemScope,
@@ -426,7 +479,9 @@ const xlibInterfaceCreateSchema = z
         'BW_EXTRACTOR',
       ])
       .optional()
-      .describe('Interface type (default ODATA)'),
+      .describe(
+        'Interface type (default ODATA). ODATA_V2 and ODATA_V4 are deprecated and stored as ODATA',
+      ),
     sendingSystemGroupId: uuid.optional().describe('UUID of the sending system group'),
     sendingSolutionComponentId: uuid.optional().describe('UUID of the sending solution component'),
     receivingSystemGroupId: uuid.optional().describe('UUID of the receiving system group'),
@@ -436,6 +491,23 @@ const xlibInterfaceCreateSchema = z
     middlewareSystemGroupId: uuid.optional().describe('UUID of the middleware system group'),
     ...classification('interface'),
     ...upgradeClassification('interface'),
+    // Interfaces 1.0.5 (hub 2026-11-30).
+    interfaceUsageFrequencyCode: z
+      .enum(['CONSTANTLY', 'FREQUENTLY', 'SELDOM', 'NOT_USED'])
+      .optional()
+      .describe('How often the interface is used'),
+    interfaceUsageScheduleCode: z
+      .enum(['HOURLY', 'DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY', 'REAL_TIME', 'ON_DEMAND'])
+      .optional()
+      .describe('When the interface runs'),
+    interfaceDataFlowDirectionCode: z
+      .enum(['INCOMING', 'OUTGOING', 'BI_DIRECTIONAL'])
+      .optional()
+      .describe('Direction of the data flow'),
+    interfaceExecutionModeCode: z
+      .enum(['SYNCHRONOUS', 'ASYNCHRONOUS', 'BATCH'])
+      .optional()
+      .describe('Execution mode'),
   })
   .strict();
 
