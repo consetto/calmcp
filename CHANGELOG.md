@@ -4,7 +4,10 @@ calmcp follows [semantic versioning](https://semver.org) from 1.0 on; the README
 "Versioning and stability" says what counts as the public interface. Releases before 1.0 are
 described on the [GitHub releases page](https://github.com/consetto/calmcp/releases).
 
-## Unreleased
+## 1.4.1
+
+No change of behaviour a caller relies on: `calm_create` accepts the values of SAP's new
+cross-library specs, and four fixes make writes safer. Nothing that 1.4.0 accepted is refused.
 
 ### Added
 
