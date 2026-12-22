@@ -15,6 +15,8 @@
 // error rather than silently yielding empty objects or an empty list. Silent filter drops are the
 // worst failure mode for an LLM caller, because the answer looks authoritative and is wrong.
 
+import { sameId } from './sameValue.js';
+
 /** A generic JSON record returned by the Cloud ALM APIs. */
 export type Record_ = Record<string, unknown>;
 
@@ -220,11 +222,11 @@ export function projectFields(data: unknown, fields: string): unknown {
  * Select the records assigned to one timebox.
  *
  * @param records - The records to filter (each may carry a `timeboxId`).
- * @param timeboxId - The timebox id to keep.
+ * @param timeboxId - The timebox id to keep, in upper or lower case.
  * @returns The matching records.
  */
 export function pickTimebox(records: Record_[], timeboxId: string): Record_[] {
-  return records.filter((record) => record.timeboxId === timeboxId);
+  return records.filter((record) => sameId(record.timeboxId, timeboxId));
 }
 
 /** An entry of a list resolved by name: a timebox or a project. */

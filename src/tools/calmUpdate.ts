@@ -91,6 +91,14 @@ export async function handleCalmUpdate(
     );
   }
 
+  const namedImages = (args.remove_images ?? []).map(imageKey);
+  if (namedImages.length > 0 && !def.richTextFields.some((field) => field in parsed.data)) {
+    return errorResult(
+      `remove_images has no effect without a new ${def.richTextFields.join(' or ')} in changes: ` +
+        'send the text without those images, or drop remove_images.',
+    );
+  }
+
   let id: string;
   let current: Record_;
   try {
@@ -113,6 +121,9 @@ export async function handleCalmUpdate(
       'CONFLICT',
     );
   }
+
+  const notRemoved = imagesNotRemoved(def, current, requested, namedImages);
+  if (notRemoved) return errorResult(notRemoved);
 
   const changes = Object.fromEntries(
     requested.filter(([field, value]) => !sameValue(current[field], value)),
@@ -241,6 +252,33 @@ function imageProblems(
     "Images are <img> tags referencing Cloud ALM's image service; keep each tag, unchanged, " +
     'wherever it belongs in the new text. Only if the user confirmed removing exactly these ' +
     `images, call again with remove_images: ${JSON.stringify(keys)}.`
+  );
+}
+
+/**
+ * Why `remove_images` names an image the change does not remove, or undefined when it removes each
+ * one. Ignored, the caller would take the image for removed.
+ */
+function imagesNotRemoved(
+  def: UpdateResource,
+  current: Record_,
+  requested: [string, unknown][],
+  named: string[],
+): string | undefined {
+  const texts = requested.filter(([field]) => def.richTextFields.includes(field));
+  const stored = new Set(texts.flatMap(([field]) => imageKeys(current[field])));
+  const kept = new Set(texts.flatMap(([, value]) => imageKeys(value)));
+  const problems = named.flatMap((key) =>
+    kept.has(key)
+      ? [`${key} is still in the new text; take its <img> tag out`]
+      : stored.has(key)
+        ? []
+        : [`${key} is not in the current text`],
+  );
+  if (problems.length === 0) return undefined;
+  return (
+    `remove_images names images this change does not remove:\n- ${problems.join('\n- ')}\n` +
+    'Nothing was sent. Name exactly the images the new text drops.'
   );
 }
 

@@ -300,7 +300,8 @@ What it does and does not do:
 - **Short answer.** The result is the new `uuid` (tasks and comments: `id`), the `displayId` and
   each field the call set, as Cloud ALM stored it: rich text as length and image count, a list as
   its number of items. A field stored with another value than was sent is listed in
-  `storedDiffersFromSent`. `calm_get` returns the whole entity.
+  `storedDiffersFromSent`, and so is a list stored with another number of items. A field Cloud
+  ALM's answer does not show is listed in `notConfirmed`. `calm_get` returns the whole entity.
 - **Audit log.** calmcp logs every created entity at `info` level with the caller (XSUAA user,
   else OAuth client, else `local`), the resource, the new uuid and display id, and the names of the
   fields set, not their values. With Cloud ALM naming only the technical user, this log is where
@@ -362,7 +363,8 @@ their own):
 - **Image guard.** A feature description references its images as `<img>` tags pointing at Cloud
   ALM's image service. A new description that drops one is refused, naming the image, unless the
   call lists exactly that image in `remove_images` (e.g. `["imageId:4e4b…"]`) after the user
-  confirmed it. Any other dropped image is still refused.
+  confirmed it. Any other dropped image is still refused, and so is a `remove_images` entry that
+  the change does not remove.
 - **PATCH, never PUT,** and never retried once Cloud ALM processed it: a throttled or failed update
   is reported, not repeated.
   When Cloud ALM gives no answer (timeout, 5xx), the result says the update may or may not have

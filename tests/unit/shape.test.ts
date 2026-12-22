@@ -94,6 +94,11 @@ describe('pickTimebox', () => {
     ];
     expect(pickTimebox(rows, 't1')).toEqual([{ id: 'a', timeboxId: 't1' }]);
   });
+
+  it('matches a uuid in upper case, which Cloud ALM returns in lower case', () => {
+    const id = 'abcdef01-2345-4678-9abc-def012345678';
+    expect(pickTimebox([{ timeboxId: id }], id.toUpperCase())).toHaveLength(1);
+  });
 });
 
 describe('resolveTimeboxName', () => {

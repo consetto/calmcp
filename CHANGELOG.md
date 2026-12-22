@@ -4,6 +4,22 @@ calmcp follows [semantic versioning](https://semver.org) from 1.0 on; the README
 "Versioning and stability" says what counts as the public interface. Releases before 1.0 are
 described on the [GitHub releases page](https://github.com/consetto/calmcp/releases).
 
+## Unreleased
+
+### Changed
+
+- `calm_update` refuses `remove_images` where it had no effect: without a new description, or for an
+  image that is not in the current text or still in the new one. It was ignored without a word.
+- `calm_create` lists a field missing from Cloud ALM's answer under `notConfirmed` instead of
+  showing it as stored, and a list stored with another number of items under
+  `storedDiffersFromSent`.
+
+### Fixed
+
+- A feature link (`feature_url_reference`) given with an upper-case feature uuid was not checked
+  against the existing links, so a duplicate could be created.
+- `timebox_id` in upper case matched no task and answered "No records matched".
+
 ## 1.4.1
 
 No change of behaviour a caller relies on: `calm_create` accepts the values of SAP's new

@@ -210,6 +210,9 @@ Security and writes:
   `&b`; an `<img src="data:…">` already in a description blocks every update of it.
 - **"null clears scope, responsible, release or workstream"** in the `calm_update` description
   was never checked on a tenant.
+- **The image guard compares image ids only** (`imageKeys` in `src/tools/richText.ts`). A tag whose
+  path was rewritten but whose `imageId` stayed counts as kept, although it may no longer load. Check
+  on a tenant what Cloud ALM does with such a tag, then compare the whole `src`.
 
 Reads and counts:
 

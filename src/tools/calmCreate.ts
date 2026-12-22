@@ -90,7 +90,7 @@ export async function handleCalmCreate(
     return errorResultFrom(error);
   }
 
-  const { collection, body } = target(def.entitySet, data, def.sendAs, def.fixed);
+  const { collection, body, inPath } = target(def.entitySet, data, def.sendAs, def.fixed);
   const entry = { resource: args.resource, fields: Object.keys(parsed.data) };
   let created: unknown;
   try {
@@ -127,7 +127,7 @@ export async function handleCalmCreate(
   try {
     // What the echo cannot confirm is looked up; a failure there never unsays the create.
     const confirmation = await def.confirm?.(clients, data, created).catch(() => undefined);
-    return jsonResult(createdSummary(args.resource, def.textFields, data, created, confirmation));
+    return jsonResult(createdSummary(args.resource, def, inPath, data, created, confirmation));
   } catch {
     return jsonResult({
       created: true,
@@ -167,18 +167,21 @@ async function resolveDisplayIds(
 /**
  * Where the POST goes and what it carries: each `{field}` in the collection is replaced by that
  * payload field (a validated uuid) and the field is left out of the body. Fields in `sendAs` go
- * out under the spec's name, and `fixed` adds the fields the resource sets itself.
+ * out under the spec's name, and `fixed` adds the fields the resource sets itself. `inPath` names
+ * the fields moved into the path.
  */
 function target(
   collection: string,
   data: Record<string, unknown>,
   sendAs: Record<string, string> = {},
   fixed: Record<string, unknown> = {},
-): { collection: string; body: Record<string, unknown> } {
+): { collection: string; body: Record<string, unknown>; inPath: string[] } {
   const body = { ...data, ...fixed };
+  const inPath: string[] = [];
   const path = collection.replace(/\{(\w+)\}/g, (_, field: string) => {
     const value = String(body[field]);
     delete body[field];
+    inPath.push(field);
     return encodeURIComponent(value);
   });
   for (const [field, name] of Object.entries(sendAs)) {
@@ -186,18 +189,22 @@ function target(
     body[name] = body[field];
     delete body[field];
   }
-  return { collection: path, body };
+  return { collection: path, body, inPath };
 }
 
 /**
  * The answer to a create: the new key and display id, and each field the caller set as Cloud ALM
  * stored it, instead of the whole entity (a task comes back with some 70 fields, most of them null).
  * Rich text is shown as length and image count, a list as its number of items. A field stored with
- * another value than was sent is named, so a silent change by Cloud ALM is not passed off as done.
+ * another value than was sent is named, so a silent change by Cloud ALM is not passed off as done; so
+ * is a list stored with another number of items. A field missing from Cloud ALM's answer is listed as
+ * not confirmed instead of being shown as stored. Fields in the path need no confirmation: Cloud ALM
+ * could not have created the entry below another object.
  */
 function createdSummary(
   resource: string,
-  textFields: string[],
+  def: CreateResource,
+  inPath: string[],
   sent: Record<string, unknown>,
   created: unknown,
   confirmation?: Confirmation,
@@ -209,24 +216,46 @@ function createdSummary(
   const summary = (field: string, value: unknown) =>
     Array.isArray(value)
       ? { items: value.length }
-      : textFields.includes(field) && typeof value === 'string'
+      : def.textFields.includes(field) && typeof value === 'string'
         ? { length: value.length, images: imageKeys(value).length }
         : value;
   // A field confirmed some other way is reported by that confirmation, not by the echo.
   const fields = Object.keys(sent).filter((field) => !confirmation?.omit.includes(field));
-  const differs = fields.filter(
-    (field) =>
-      field in stored && !Array.isArray(sent[field]) && !sameValue(stored[field], sent[field]),
+  const storedAs = (field: string) => def.sendAs?.[field] ?? field;
+  const unconfirmed = fields.filter(
+    (field) => !inPath.includes(field) && !(storedAs(field) in stored),
   );
+  const items = (value: unknown) => (Array.isArray(value) ? value.length : 0);
+  const differs = fields.filter((field) => {
+    if (!(storedAs(field) in stored)) return false;
+    const value = stored[storedAs(field)];
+    // The items of a list come back with keys and defaults added, so only their number compares.
+    return Array.isArray(sent[field])
+      ? items(value) !== items(sent[field])
+      : !sameValue(value, sent[field]);
+  });
   return {
     created: true,
     resource,
     ...('uuid' in stored ? { uuid: stored.uuid } : { id: stored.id }),
     displayId: stored.displayId,
     set: Object.fromEntries(
-      fields.map((field) => [field, summary(field, field in stored ? stored[field] : sent[field])]),
+      fields
+        .filter((field) => !unconfirmed.includes(field))
+        .map((field) => {
+          const name = storedAs(field);
+          return [field, summary(field, name in stored ? stored[name] : sent[field])];
+        }),
     ),
     ...(differs.length > 0 ? { storedDiffersFromSent: differs } : {}),
+    ...(unconfirmed.length > 0
+      ? {
+          notConfirmed: unconfirmed,
+          notConfirmedNote:
+            "The entry was created; do not create it again. Cloud ALM's answer does not show the " +
+            'fields in notConfirmed, so whether they were stored is unknown. Check with calm_get.',
+        }
+      : {}),
     ...confirmation?.result,
   };
 }

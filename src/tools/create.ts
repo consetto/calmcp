@@ -1300,11 +1300,12 @@ export const CREATE_RESOURCES: Record<string, CreateResource> = {
     schema: featureUrlReferenceSchema,
     textFields: [],
     displayIds: { featureId: { service: 'features', entitySet: 'Features', noun: 'feature' } },
-    // parent_uuid is an Edm.String in the Features API, so the uuid is quoted.
+    // parent_uuid is an Edm.String in the Features API, so the uuid is quoted, and compared with
+    // regard to case: an upper-case uuid matches nothing (tenant, 2026-12-22).
     exists: (clients, data) =>
       urlTaken(
         clients.listOData('features', 'URLReferences', {
-          filter: `parent_uuid eq ${odataString(String(data.featureId))}`,
+          filter: `parent_uuid eq ${odataString(String(data.featureId).toLowerCase())}`,
           select: 'url',
         }),
         data.url,
