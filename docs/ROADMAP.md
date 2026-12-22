@@ -9,8 +9,8 @@ narrow what it partly does, and remove what it completes. Link the PR or analysi
   tasks.
 - **Text search** on task titles (case-insensitive, applied while paging, like the timebox filter).
 - **Several ids in one `calm_get`**, e.g. all features of a defect in one call.
-- **More task fields in `calm_update`**: scope, deliverable, story points, effort, approval state
-  of requirements, the risk fields, and clearing a sprint (Cloud ALM ignores `timeboxId: null`).
+- **More task fields in `calm_update`**: quality gates and checklist items, scope, deliverable, story
+  points, effort, approval state of requirements, the risk fields, and clearing a sprint (Cloud ALM ignores `timeboxId: null`).
   Each needs its own check on a tenant. Also display ids for `task`, with a lookup through the
   task list, and a check whether a task description with an image pasted in the UI can be changed
   (one copied from a feature answers 403).

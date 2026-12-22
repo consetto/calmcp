@@ -9,7 +9,7 @@
 // objects it connects before it is sent: a task's assignment to a requirement
 // (`task_requirement_link`), because Cloud ALM stores it as a parent relation and would accept one
 // between tasks that have nothing to do with requirements. Nothing here changes or deletes an existing
-// record; changing fields of a feature is `calm_update`
+// record; changing fields of a feature or task is `calm_update`
 // (`update.ts`), behind its own switch. Documents cannot be changed through the API at all.
 //
 // Every schema is `.strict()`: an unknown property is an error, not something silently dropped,
@@ -803,10 +803,10 @@ const taskCreateSchema = z
     }
   });
 
-/** A comment on an existing task. `taskId` goes into the path, `text` is the body. */
 /** The fields of a new task, for `calm_update`'s task allowlist, which reuses some of them. */
 export const taskCreateFields = taskCreateSchema.shape;
 
+/** A comment on an existing task. `taskId` goes into the path, `text` is the body. */
 const taskCommentCreateSchema = z
   .object({
     taskId: uuid.describe('UUID of the task (incl. defect, user story) to comment on'),

@@ -350,7 +350,9 @@ their own):
 - **Change check.** The call carries `expected_modified_at`, the `modifiedAt` the model read.
   calmcp reads the feature again and refuses with `CONFLICT` if it changed since. Cloud ALM has no
   ETag or `If-Match`, so this is the only protection against overwriting someone else's edit; it
-  narrows the window to the moment between the check and the write.
+  narrows the window to the moment between the check and the write. Calls on the same object run
+  one after the other within one calmcp instance, so of two parallel calls with the same timestamp
+  the second is refused.
 - **Only real changes.** Fields that already hold the requested value are not sent.
 - **No active content.** Rich text is checked against an allowlist: only the elements and
   attributes of formatted text, links to http(s), mailto or Cloud ALM paths, and images from Cloud
@@ -389,10 +391,12 @@ tenant, 2026-12-21):
 - `id` is the task's uuid; the Tasks API has no lookup by display id.
 - `expected_modified_at` is the task's `lastChangedTimestamp`. A task that was never changed has
   none, so its `createdTimestamp` stands in until the first change.
-- `status` and `subStatus` must fit the task type (`CIPTK*` for project tasks and sub-tasks,
-  `CIPUS*` user stories, `CIPREQU*` requirements, `CIPDFCT*` defects, `CIPRI*` risks; a
+- `status` and `subStatus` must fit the task type (`CIPTK*` for project tasks, roadmap tasks and
+  sub-tasks, `CIPUS*` user stories, `CIPREQU*` requirements, `CIPDFCT*` defects, `CIPRI*` risks; a
   sub-status for requirements and defects only). calmcp refuses another type's code and names the
   ones that fit.
+- Quality gates and checklist items are refused; change them in the Cloud ALM UI. Cloud ALM does not
+  change the title of a roadmap task it generated and answers 400.
 - `null` clears `assigneeId` and `dueDate`. It is refused for `timeboxId`, which Cloud ALM answers
   with 200 and leaves unchanged, and for `description`, which it would store as the text `null`.
   An empty `assigneeId` is refused too: Cloud ALM stores it as an empty assignee.
@@ -402,8 +406,8 @@ tenant, 2026-12-21):
   `alsoChangedByCloudAlm` in the answer and in the audit entry.
 - **Descriptions with images.** On a test tenant (2026-12-21) Cloud ALM answered 403 to a task
   description that keeps an image, and saved nothing; removing the image through `remove_images`
-  worked. calmcp then says so instead of pointing to a missing scope. The image in that test was
-  first stored on a feature; an image pasted into the task in the UI was not tested.
+  worked. That 403 looks like a missing scope, so calmcp names both causes and how to tell them
+  apart. The image in that test was first stored on a feature; an image pasted into the task in the UI was not tested.
 - The assignee must be a member of the project team, spelled as Cloud ALM has it
   (`calm_list({ resource: "team_roles", team_id })`); Cloud ALM refuses anyone else.
 

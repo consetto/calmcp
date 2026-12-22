@@ -15,6 +15,8 @@
 //   6. once Cloud ALM accepted the PATCH, the update is audited and reported as done, even if reading
 //      the object back fails; a PATCH whose outcome is unknown (timeout, 5xx) is audited as such;
 //   7. the result shows each changed field before and after.
+// Steps 2 to 6 run for one call at a time per object (objectLock.ts), so two parallel calls with the
+// same timestamp cannot both pass the change check.
 
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { z } from 'zod';
@@ -22,6 +24,7 @@ import type { CalmClients } from '../calm/index.js';
 import { isGuid } from '../calm/odata.js';
 import { ApiError, describeError, updateDisabled } from '../errors.js';
 import { uuidByDisplayId } from './displayId.js';
+import { withObjectLock } from './objectLock.js';
 import { errorResult, errorResultFrom, invalidPayloadResult, jsonResult } from './result.js';
 import { droppedImages, imageKeys, unsafeHtml } from './richText.js';
 import { sameValue } from './sameValue.js';
@@ -99,11 +102,29 @@ export async function handleCalmUpdate(
   }
 
   let id: string;
-  let current: Record_;
   try {
     id = isGuid(args.id)
       ? args.id
       : await uuidByDisplayId(clients, def.service, entitySetOf(def), args.resource, args.id);
+  } catch (error) {
+    return errorResultFrom(error);
+  }
+  return withObjectLock(def.service, id, () =>
+    applyUpdate(clients, def, args, id, requested, audit),
+  );
+}
+
+/** Read the object, check the change against it, send it and read it back. */
+async function applyUpdate(
+  clients: CalmClients,
+  def: UpdateResource,
+  args: CalmUpdateArgs,
+  id: string,
+  requested: [string, unknown][],
+  audit: (entry: UpdateAuditEntry) => void,
+): Promise<CallToolResult> {
+  let current: Record_;
+  try {
     current = (await readObject(clients, def, id)) as Record_;
   } catch (error) {
     return errorResultFrom(error);
@@ -167,11 +188,12 @@ export async function handleCalmUpdate(
     // A 2xx whose body could not be read was applied: carry on to the read-back below.
     if (!acceptedUnreadable(error)) {
       if (imagesRefused(error, def, changes)) {
+        const { message, hint } = describeError(error);
         return errorResult(
-          'Cloud ALM refused to save a description that contains images (403); nothing was ' +
-            `saved and the ${args.resource} is unchanged. Changes without the description are ` +
-            'accepted, so this is not a missing scope. Send the other fields without the ' +
-            'description, or edit the description in the Cloud ALM UI.',
+          `${message}\nNothing was saved. There are two possible causes. Cloud ALM refuses some ` +
+            'descriptions that contain images, even when every image is kept: then other fields ' +
+            'can still be changed without the description, and the description only in the ' +
+            `Cloud ALM UI. Or a permission is missing, and other fields are refused too: ${hint}`,
           'FORBIDDEN',
         );
       }
@@ -180,8 +202,12 @@ export async function handleCalmUpdate(
       const info = describeError(error);
       return errorResult(
         `${info.message}\nThe update may or may not have been applied. Do not repeat it blindly: ` +
-          `read the ${args.resource} with calm_get; if its ${def.modifiedField} is no longer ` +
-          `${JSON.stringify(modifiedBefore)}, the change (or another one) was saved.`,
+          `read the ${args.resource} with calm_get; ` +
+          (stampField === def.modifiedField
+            ? `if its ${def.modifiedField} is no longer ${JSON.stringify(modifiedBefore)}, `
+            : // Never changed before: null still means unchanged, not "no longer" the creation time.
+              `if its ${def.modifiedField} is still null, nothing was saved; if it has a value, `) +
+          'the change (or another one) was saved.',
         info.error,
       );
     }
@@ -230,7 +256,8 @@ export async function handleCalmUpdate(
  * Whether Cloud ALM answered 403 to a change carrying rich text with images. It does so for a task
  * description that keeps an image, while the same call without the description passes (tenant,
  * 2026-12-21, with an image first stored on a feature); features answered the same way until
- * November 2026. The generic 403 hint, a missing write scope, would send an operator the wrong way.
+ * November 2026. That 403 has an empty body, so it cannot be told from a missing write scope: the
+ * answer names both causes.
  */
 function imagesRefused(
   error: unknown,

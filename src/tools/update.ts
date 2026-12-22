@@ -113,8 +113,11 @@ const featureUpdateSchema = z
 /**
  * Status codes per task type, from `TaskStatus` and `TaskSubStatus` of the Tasks spec. Cloud ALM
  * refuses a code of another type with 400 (tenant, 2026-12-21); calmcp says which codes fit first.
+ * These are also the types `task` changes at all: quality gates (`CALMQGATE`) and checklist items
+ * (`CALMCHKLI`) have statuses and rules of their own that were not tested.
  */
 const TASK_STATUS_BY_TYPE: Record<string, readonly string[]> = {
+  CALMTMPL: ['CIPTKOPEN', 'CIPTKINP', 'CIPTKREV', 'CIPTKBLK', 'CIPTKCLOSE', 'CIPTKNO'],
   CALMTASK: ['CIPTKOPEN', 'CIPTKINP', 'CIPTKREV', 'CIPTKBLK', 'CIPTKCLOSE', 'CIPTKNO'],
   CALMST: ['CIPTKOPEN', 'CIPTKINP', 'CIPTKREV', 'CIPTKBLK', 'CIPTKCLOSE', 'CIPTKNO'],
   CALMUS: ['CIPUSOPEN', 'CIPUSINP', 'CIPUSREV', 'CIPUSBLK', 'CIPUSCLOSE', 'CIPUSNO'],
@@ -161,8 +164,8 @@ const taskUpdateSchema = z
       .enum(ALL_TASK_STATUSES)
       .optional()
       .describe(
-        'Status; the codes depend on the task type: CIPTK* project tasks and sub-tasks, CIPUS* ' +
-          'user stories, CIPREQU* requirements, CIPDFCT* defects, CIPRI* risks',
+        'Status; the codes depend on the task type: CIPTK* project, roadmap and sub-tasks, ' +
+          'CIPUS* user stories, CIPREQU* requirements, CIPDFCT* defects, CIPRI* risks',
       ),
     subStatus: z
       .enum(ALL_TASK_SUB_STATUSES)
@@ -185,12 +188,21 @@ const taskUpdateSchema = z
   })
   .strict();
 
-/** Refuse a status or sub-status that does not fit the task's type, naming the ones that do. */
-function checkTaskStatus(
+/**
+ * Refuse a task type calmcp does not change, and a status or sub-status that does not fit the
+ * task's type, naming the ones that do.
+ */
+function checkTask(
   current: Record<string, unknown>,
   changes: Record<string, unknown>,
 ): string | undefined {
   const type = String(current.type);
+  if (!Object.hasOwn(TASK_STATUS_BY_TYPE, type)) {
+    return (
+      `calm_update does not change a task of type ${type}, only: ` +
+      `${Object.keys(TASK_STATUS_BY_TYPE).join(', ')}. Change it in the Cloud ALM UI.`
+    );
+  }
   for (const [field, table] of [
     ['status', TASK_STATUS_BY_TYPE],
     ['subStatus', TASK_SUB_STATUS_BY_TYPE],
@@ -234,13 +246,14 @@ export const UPDATE_RESOURCES: Record<string, UpdateResource | TagUpdateResource
     richTextFields: ['description'],
     modifiedField: 'lastChangedTimestamp',
     modifiedFallback: 'createdTimestamp',
-    check: checkTaskStatus,
+    check: checkTask,
     // Setting a defect done moves its sub-status to DFC_CLOSED; a requirement's status moves its
     // sub-status (tenant, 2026-12-21).
     coupledFields: ['status', 'subStatus'],
     description:
-      'Change fields of an existing task of any type (by uuid): title, HTML description, status, ' +
-      'sub-status, priority, assignee, sprint, start and due date',
+      'Change fields of an existing task (by uuid; project task, roadmap task, user story, ' +
+      'sub-task, requirement, defect, risk): title (not of a roadmap task), HTML description, ' +
+      'status, sub-status, priority, assignee, sprint, start and due date',
   },
   task_tags: {
     kind: 'tags',

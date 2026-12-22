@@ -257,7 +257,7 @@ function registerUpdate(
       },
       description:
         'Change fields of an EXISTING SAP Cloud ALM feature (title, HTML description, status, ' +
-        'priority, scope, responsible, release, workstream) or task of any type (title, HTML ' +
+        'priority, scope, responsible, release, workstream) or task (title, HTML ' +
         'description, status, priority, assignee, sprint, dates). First read it with calm_get and ' +
         'pass its uuid and timestamp as expected_modified_at; the update is refused if it ' +
         'changed since. Send only the fields to change in "changes"; null clears scope, ' +

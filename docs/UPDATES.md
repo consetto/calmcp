@@ -28,7 +28,9 @@ Implemented on this basis:
   fields are ignored. Status and sub-status are coupled (a done defect becomes `DFC_CLOSED`, a
   requirement's status moves its sub-status, a requirement's sub-status must fit its approval
   state), so the answer lists what Cloud ALM changed alongside. Risks have sub-statuses the spec does not list (`RI_OPEN`, `RI_INP`, `RI_MTG`), which move
-  the same way. A sample of 130 task descriptions held no image. With an image (copied from a
+  the same way. Roadmap tasks (`CALMTMPL`) take the `CIPTK*` statuses, priority and dates; a new
+  title is answered 400 (tenant, 2026-12-22). Quality gates and checklist items are refused, not
+  tested. A sample of 130 task descriptions held no image. With an image (copied from a
   feature) in a task description, a change that keeps it was answered 403 and nothing saved;
   dropping it through `remove_images` worked.
 - **Tags of tasks** (`calm_update` resource `task_tags`), with the add and remove interface of
@@ -158,7 +160,8 @@ object references it.
    unless the call names exactly those images in `remove_images`. The error lists their keys.
 4. **A change check instead of optimistic locking.** The call carries the `modifiedAt` (or
    `lastChangedTimestamp`) the model read. The tool re-reads the object and refuses if it changed
-   since. This narrows the race window to milliseconds; it cannot close it.
+   since. This narrows the race window to milliseconds; it cannot close it. Calls on one object run
+   one after the other within a calmcp instance (`src/tools/objectLock.ts`).
 5. **No target-state endpoints** (`updateTags`) at first, or only with an explicit add/remove
    interface that reads the current tags and sends the merged set.
 6. **Documents excluded,** and the document read path marked: when a `content` comes from the

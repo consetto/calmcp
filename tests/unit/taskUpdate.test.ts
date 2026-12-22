@@ -189,6 +189,66 @@ describe('calm_update task', () => {
     expect(errorOf(result).message).toContain('createdTimestamp');
   });
 
+  it.each([
+    [null, CREATED, 'is still null, nothing was saved'],
+    [CHANGED, CHANGED, `is no longer "${CHANGED}"`],
+  ])(
+    'says how to check an unknown outcome when lastChangedTimestamp was %s',
+    async (last, expected, text) => {
+      read({ ...stored, lastChangedTimestamp: last });
+      agent.get(ORIGIN).intercept({ path: TASK, method: 'PATCH' }).reply(500, '');
+      const result = await handleCalmUpdate(
+        clients(),
+        call({ title: 'New' }, { expected_modified_at: expected }),
+      );
+      expect(errorOf(result).message).toContain('may or may not have been applied');
+      expect(errorOf(result).message).toContain(text);
+      expect(errorOf(result).message).not.toContain(CREATED);
+    },
+  );
+
+  it('applies one of two parallel changes with the same timestamp and refuses the other', async () => {
+    read();
+    let patches = 0;
+    agent
+      .get(ORIGIN)
+      .intercept({ path: TASK, method: 'PATCH' })
+      .reply(200, () => {
+        patches += 1;
+        return {};
+      });
+    // Read back by the first call, then read by the second.
+    const after = { ...stored, title: 'First', lastChangedTimestamp: '2026-12-21T19:00:00Z' };
+    read(after);
+    read(after);
+    const shared = clients();
+    const [first, second] = await Promise.all([
+      handleCalmUpdate(shared, call({ title: 'First' })),
+      handleCalmUpdate(shared, call({ title: 'Second' })),
+    ]);
+    expect(parse(first)).toMatchObject({ updated: true, changes: { title: { after: 'First' } } });
+    expect(errorOf(second).error).toBe('CONFLICT');
+    expect(patches).toBe(1);
+  });
+
+  it('changes the status of a roadmap task', async () => {
+    read({ ...stored, type: 'CALMTMPL' });
+    agent.get(ORIGIN).intercept({ path: TASK, method: 'PATCH' }).reply(200, {});
+    read({ ...stored, type: 'CALMTMPL', status: 'CIPTKINP' });
+    const result = await handleCalmUpdate(clients(), call({ status: 'CIPTKINP' }));
+    expect(result.isError).toBeFalsy();
+  });
+
+  it.each(['CALMQGATE', 'CALMCHKLI'])(
+    'refuses any change of a %s, without PATCHing',
+    async (type) => {
+      read({ ...stored, type });
+      const result = await handleCalmUpdate(clients(), call({ title: 'New' }));
+      expect(errorOf(result).error).toBe('INVALID_ARGUMENT');
+      expect(errorOf(result).message).toContain(type);
+    },
+  );
+
   it('refuses a display id, which the Tasks API cannot look up here, before any request', async () => {
     const result = await handleCalmUpdate(clients(), call({ title: 'New' }, { id: '3-131' }));
     expect(errorOf(result).message).toContain('needs the uuid');
@@ -200,7 +260,7 @@ describe('calm_update task', () => {
     expect(errorOf(result).message).toContain('imageId:aaa');
   });
 
-  it('names the image service, not a scope, when Cloud ALM refuses a description with images', async () => {
+  it('names both causes when Cloud ALM answers 403 to a description with images', async () => {
     const withImage = `<p>a</p>${img('aaa')}`;
     read({ ...stored, description: withImage });
     agent.get(ORIGIN).intercept({ path: TASK, method: 'PATCH' }).reply(403, '');
@@ -211,8 +271,9 @@ describe('calm_update task', () => {
       (entry) => audit.push(entry),
     );
     expect(errorOf(result).error).toBe('FORBIDDEN');
-    expect(errorOf(result).message).toContain('contains images');
-    expect(textOf(result)).not.toContain('calm-api.tasks.write');
+    // The 403 has an empty body, so neither cause can be ruled out.
+    expect(errorOf(result).message).toContain('contain images');
+    expect(errorOf(result).message).toContain('calm-api.tasks.write');
     // Refused before processing: nothing to audit.
     expect(audit).toEqual([]);
   });
