@@ -110,7 +110,7 @@ export async function runSetup(
   io.print('  Then ask: "Which Cloud ALM projects can I access?"');
   io.print(
     '  calmcp is read-only. To let the assistant create objects, set CALM_WRITE_ENABLED=true in ' +
-      "the client's calmcp entry (see the README, Write access).",
+      "the client's calmcp entry (see docs/write-access.md in the repository).",
   );
   io.print(
     '  `npx -y @consetto/calmcp doctor` checks the setup again; run setup again after the key changes.',

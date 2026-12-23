@@ -60,7 +60,7 @@ if (mcpName !== undefined) {
         format: 'boolean',
         default: 'false',
       }),
-      variable('CALM_UPDATE_ENABLED', 'true lets the assistant change fields of features and tags of tasks', {
+      variable('CALM_UPDATE_ENABLED', 'true lets the assistant change fields of features and tasks, and tags of tasks', {
         format: 'boolean',
         default: 'false',
       }),
@@ -74,7 +74,7 @@ const entry = {
   title: 'calmcp: SAP Cloud ALM',
   description,
   version,
-  websiteUrl: 'https://github.com/consetto/calmcp#readme',
+  websiteUrl: 'https://www.consetto.com/en/calm-mcp/',
   repository: { url: 'https://github.com/consetto/calmcp', source: 'github' },
   packages: [
     ...npm,

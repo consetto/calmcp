@@ -1,8 +1,7 @@
 # Connecting calmcp to Microsoft Copilot Studio
 
 The standard way to consume calmcp is from an MCP-capable AI tool where a **BTP user signs in
-interactively** (see the [Endpoint authentication](../README.md#endpoint-authentication-http-transport)
-section of the README). Microsoft Copilot Studio is different: it is a non-interactive, server-to-server
+interactively** (see [Endpoint authentication](deploy-btp.md#endpoint-authentication-http-transport)). Microsoft Copilot Studio is different: it is a non-interactive, server-to-server
 caller, so it uses a **static API key** instead of a per-user login.
 
 > API-key access authenticates the *caller* (the Copilot Studio agent), not an end user. Every request
@@ -12,8 +11,8 @@ caller, so it uses a **static API key** instead of a per-user login.
 
 ## Prerequisites
 
-- calmcp deployed to SAP BTP Cloud Foundry (see [Deploy to SAP BTP Cloud Foundry](../README.md#deploy-to-sap-btp-cloud-foundry)).
-- The Cloud ALM **destination** configured (see [Configure the destination](../README.md#configure-the-destination)).
+- calmcp deployed to SAP BTP Cloud Foundry (see [Deploy to SAP BTP Cloud Foundry](deploy-btp.md)).
+- The Cloud ALM **destination** configured (see [Configure the destination](deploy-btp.md#configure-the-destination)).
 
 ## Steps
 

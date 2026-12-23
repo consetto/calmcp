@@ -10,10 +10,10 @@ narrow what it partly does, and remove what it completes. Link the PR or analysi
 - **Text search** on task titles (case-insensitive, applied while paging, like the timebox filter).
 - **Several ids in one `calm_get`**, e.g. all features of a defect in one call.
 - **More task fields in `calm_update`**: quality gates and checklist items, scope, deliverable, story
-  points, effort, approval state of requirements, the risk fields, and clearing a sprint (Cloud ALM ignores `timeboxId: null`).
-  Each needs its own check on a tenant. Also display ids for `task`, with a lookup through the
-  task list, and a check whether a task description with an image pasted in the UI can be changed
-  (one copied from a feature answers 403).
+  points, effort, approval state of requirements, the risk fields, and clearing a sprint (Cloud
+  ALM ignores `timeboxId: null`). Each needs its own check on a tenant. Also display ids for
+  `task`, with a lookup through the task list, and a check whether a task description with an image
+  pasted in the UI can be changed (one first stored on a feature can).
 - **Display ids in `calm_get` for documents, process nodes and test cases**, with the lookup
   `calm_create` already uses (only features take one today).
 - **Check the spec-only analytics catalogues on a tenant with monitoring data** (Jobs, Exceptions,
@@ -95,7 +95,7 @@ From the architecture review of 2026-11-05, in the order proposed.
 
 - **Deprecated cross-library types** (2026-11-30 specs): `DEV_FUNCTION_MODULE`, `ODATA_V2` and
   `ODATA_V4` left the enums and Cloud ALM rewrites them to `DEV_FUNCTION_GROUP` and `ODATA`.
-  calmcp 1.4.x still accepts them; drop them in a minor release, or when Cloud ALM starts to
+  calmcp still accepts them; drop them in a minor release, or when Cloud ALM starts to
   refuse them. See docs/API_VERSIONS.md.
 
 - **Fit and Gap sub-classifications are being discontinued.** The Cloud ALM Tasks app announces
@@ -156,7 +156,7 @@ From the architecture review of 2026-11-05, in the order proposed.
 
 ## Security and operations
 
-- **XSUAA upgrade rollout.** The 1.2.0 dependency and local approval regression are in place;
+- **XSUAA upgrade rollout.** The dependency (1.2.2) and local approval regression are in place;
   an operator still needs to verify real-tenant sign-in and reconnect after applying the exact
   callback configuration. See [the upgrade guide](XSUAA-AUTH-UPGRADE.md).
 
@@ -180,8 +180,9 @@ From the security review of 2026-11-11 (fixed there: #72, #73, #74):
   at `info`, no parameters or values. Goes with "Audit log retention" above.
 - **Debug mode writes Cloud ALM content to the log.** With `CALM_DEBUG=true` the log holds the
   arguments of every tool call and the first 500 characters of every response; redaction covers
-  headers only. On Cloud Foundry that goes to the application-logs service. Say so in the README,
-  or log sizes and field names instead of values (review of 2026-11-25).
+  headers only. On Cloud Foundry that goes to the application-logs service.
+  `docs/configuration.md` warns about it; better, log sizes and field names instead of values
+  (review of 2026-11-25).
 - Smaller: string settings other than `CALM_HTTP_API_KEY` do not read an unfilled
   `${user_config.…}` placeholder as unset, as booleans and numbers do. The Dockerfile's base image is not pinned by digest and
   its `npm ci` runs install scripts.
@@ -211,8 +212,9 @@ Security and writes:
   one stops a running deployment, so it waits for a minor release.
 - **Refusals that stop ordinary text.** `<a href="…?a=1&b=2">` is refused as the unknown entity
   `&b`; an `<img src="data:…">` already in a description blocks every update of it.
-- **"null clears scope, responsible, release or workstream"** in the `calm_update` description
-  was never checked on a tenant.
+- **"null clears scope, responsible, release or workstream"** in the `calm_update` description is
+  checked for scope and responsible (tenant, 2026-12-23). The tenant had no release or workstream to
+  test with.
 - **The image guard compares image ids only** (`imageKeys` in `src/tools/richText.ts`). A tag whose
   path was rewritten but whose `imageId` stayed counts as kept, although it may no longer load. Check
   on a tenant what Cloud ALM does with such a tag, then compare the whole `src`.
@@ -225,12 +227,12 @@ Reads and counts:
   endpoint is known. On count paths, probe once past a short first page.
 - **"Every resource pages with top/skip" holds for 65 of 81 list resources.** `projects`,
   `programs`, `workstreams`, `deliverables`, the team and the task child collections take neither
-  (README, `calm_list` description). Reword, or apply `top`/`skip` locally. Check on a tenant
+  (`calm_list` description). Reword, or apply `top`/`skip` locally. Check on a tenant
   with more than 100 projects whether `/projects` cuts its answer.
 - **Analytics filters on a field the provider does not have** (a typo) are flagged when
   counting, not when listing rows; a filter dropped in part never equals the unfiltered count and
   is never flagged. Refuse filter fields missing from a tenant-checked catalogue.
-- **`calm_resources` answers an unknown topic with the full catalogue** (50 KB), topics are
+- **`calm_resources` answers an unknown topic with the full catalogue** (55 KB), topics are
   case-sensitive, and the examples for `ServiceLevels` and `MonitoringEvents` lack the filter
   their own `requires` demands. `listResources` repeats one parameter list for every OData
   resource: 28 KB that could be stated once.
@@ -262,11 +264,8 @@ Client and errors:
 Command line, documentation, release:
 
 - **`--port` without `--http` starts stdio** without a word; `--version` is not an option.
-- **README**: the "Run over HTTP" example exits with "needs authentication"; "see below" for
-  Docker points to nothing; "unset sends no CORS headers" does not hold for the OAuth routes of
-  the SDK. `.env.example` describes `CALM_UPDATE_ENABLED` as features only and lacks
-  `CALM_SERVICE_KEY`. The Node.js version is stated four ways (package.json, lock file,
-  `docs/XSUAA-AUTH-UPGRADE.md`, `src/nodeVersion.ts`).
+- **The Node.js version** is kept by hand in several places (`package.json`, `src/nodeVersion.ts`,
+  `mcpb-manifest.json`, the documentation).
 - **`setup` for Codex** misses the inline form (`[mcp_servers]` with `calmcp = {…}`) and appends
   a second table.
 - **The wait for npm in `publish.yml`** asks `npm view`, which reads the package document; the

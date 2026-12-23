@@ -203,9 +203,9 @@ async function applyUpdate(
         const { message, hint } = describeError(error);
         return errorResult(
           `${message}\nNothing was saved. There are two possible causes. Cloud ALM refuses some ` +
-            'descriptions that contain images, even when every image is kept: then other fields ' +
-            'can still be changed without the description, and the description only in the ' +
-            `Cloud ALM UI. Or a permission is missing, and other fields are refused too: ${hint}`,
+            'descriptions that contain images, for example when an image id is not a uuid: then ' +
+            'other fields can still be changed without the description, and the description in ' +
+            `the Cloud ALM UI. Or a permission is missing, and other fields are refused too: ${hint}`,
           'FORBIDDEN',
         );
       }
@@ -266,10 +266,9 @@ async function applyUpdate(
 
 /**
  * Whether Cloud ALM answered 403 to a change carrying rich text with images. It does so for a task
- * description that keeps an image, while the same call without the description passes (tenant,
- * 2026-12-21, with an image first stored on a feature); features answered the same way until
- * November 2026. That 403 has an empty body, so it cannot be told from a missing write scope: the
- * answer names both causes.
+ * description with an image whose id is not a uuid, while the same call without the description
+ * passes and other images are saved (tenant, 2026-12-23). That 403 has an empty body, so it
+ * cannot be told from a missing write scope: the answer names both causes.
  */
 function imagesRefused(
   error: unknown,

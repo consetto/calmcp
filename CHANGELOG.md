@@ -4,7 +4,10 @@ calmcp follows [semantic versioning](https://semver.org) from 1.0 on; the README
 "Versioning and stability" says what counts as the public interface. Releases before 1.0 are
 described on the [GitHub releases page](https://github.com/consetto/calmcp/releases).
 
-## Unreleased
+## 1.5.0
+
+`calm_update` changes tasks as well as features. One call that 1.4.1 accepted is now refused:
+`remove_images` where it has no effect (see Changed).
 
 ### Added
 
@@ -24,6 +27,9 @@ described on the [GitHub releases page](https://github.com/consetto/calmcp/relea
 - `calm_create` lists a field missing from Cloud ALM's answer under `notConfirmed` instead of
   showing it as stored, and a list stored with another number of items under
   `storedDiffersFromSent`.
+- The README is a short overview now; installation, deployment, configuration, tools, write access and
+  development have their own pages in `docs/`, checked against the code and a tenant.
+- Updated dependencies: MCP SDK 1.32.3 and helmet 9 (security headers of the HTTP transport).
 
 ### Fixed
 

@@ -1,12 +1,12 @@
 # XSUAA OAuth upgrade to 1.2.0
 
 This update addresses [GHSA-6935-r3wv-f646](https://github.com/arc-mcp/arc-1/security/advisories/GHSA-6935-r3wv-f646)
-by using `@arc-mcp/xsuaa-auth` 1.2.0. A new authorization flow displays **Approve and continue**
+by using `@arc-mcp/xsuaa-auth` 1.2.0 or later (calmcp 1.5.0 ships 1.2.2). A new authorization flow displays **Approve and continue**
 or **Deny** before XSUAA sign-in, including when an SSO session already exists. Read the client
 name and return address before approving. An ordinary MCP reconnect or token refresh does not
 start a new authorization flow; a client that restarts authorization will show approval again.
 
-Upgrade **all replicas**, restart any sign-in already in progress, and use Node.js 22 or later.
+Upgrade **all replicas**, restart any sign-in already in progress, and use Node.js 22.19 or later.
 Keep the public OAuth URL on one canonical origin; approval cookies and the callback must reach
 that origin. The update does not revoke previously issued access or refresh tokens. If exposure
 is suspected, follow your identity provider's session/token revocation procedures separately.
