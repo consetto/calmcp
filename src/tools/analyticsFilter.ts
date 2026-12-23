@@ -147,9 +147,7 @@ export function filtersDimensions(filter: string | undefined): boolean {
 
 /** A token of a `$filter` expression. */
 type Token =
-  | { kind: 'word'; text: string }
-  | { kind: 'value' }
-  | { kind: 'open' | 'close' | 'comma' };
+  { kind: 'word'; text: string } | { kind: 'value' } | { kind: 'open' | 'close' | 'comma' };
 
 /** A parsed filter: one `field eq value` clause, or clauses joined by `and`/`or`. */
 type Expression = { kind: 'clause'; field: string } | { kind: 'and' | 'or'; terms: Expression[] };
