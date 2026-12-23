@@ -9,7 +9,7 @@
 // objects it connects before it is sent: a task's assignment to a requirement
 // (`task_requirement_link`), because Cloud ALM stores it as a parent relation and would accept one
 // between tasks that have nothing to do with requirements. Nothing here changes or deletes an existing
-// record; changing fields of a feature is `calm_update`
+// record; changing fields of a feature or task is `calm_update`
 // (`update.ts`), behind its own switch. Documents cannot be changed through the API at all.
 //
 // Every schema is `.strict()`: an unknown property is an error, not something silently dropped,
@@ -669,7 +669,9 @@ const taskCreateSchema = z
     reviewerId: z.string().min(1).max(255).optional().describe('User id of the reviewer'),
     startDate: isoDate.optional().describe('Start date, YYYY-MM-DD'),
     dueDate: isoDate.optional().describe('Planned completion date, YYYY-MM-DD'),
-    timeboxId: uuid.optional().describe('UUID of the timebox (sprint); calm_list timeboxes'),
+    timeboxId: uuid
+      .optional()
+      .describe('UUID of the timebox (sprint); calm_list project_timeboxes'),
     releaseId: uuid.optional().describe('UUID of the release'),
     scopeId: uuid.optional().describe('UUID of the process scope'),
     deliverableId: uuid.optional().describe('UUID of the deliverable; calm_list deliverables'),
@@ -800,6 +802,9 @@ const taskCreateSchema = z
       issue('testClassifications', 'applies to user stories (CALMUS) and requirements only');
     }
   });
+
+/** The fields of a new task, for `calm_update`'s task allowlist, which reuses some of them. */
+export const taskCreateFields = taskCreateSchema.shape;
 
 /** A comment on an existing task. `taskId` goes into the path, `text` is the body. */
 const taskCommentCreateSchema = z

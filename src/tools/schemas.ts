@@ -255,7 +255,7 @@ export const calmUpdateShape = {
   resource: z
     .enum(toEnumValues(UPDATE_RESOURCE_NAMES))
     .describe(
-      'What to change: "feature" (its fields) or "task_tags" (the tags of a task of any type). ' +
+      'What to change: "feature" or "task" (their fields), or "task_tags" (the tags of a task). ' +
         'calm_resources({ topic: "<resource>" }) lists the fields',
     ),
   id: z.string().min(1).describe('uuid of the object; a feature also by display id (e.g. "6-123")'),
@@ -271,7 +271,8 @@ export const calmUpdateShape = {
     .min(1)
     .optional()
     .describe(
-      'Required for feature: modifiedAt exactly as calm_get returned it when you read the object. ' +
+      'Required for feature (modifiedAt) and task (lastChangedTimestamp, or createdTimestamp ' +
+        'while that is null), exactly as calm_get returned it. ' +
         'The update is refused if the object changed since, so an edit made in the meantime is ' +
         'never overwritten. Not for task_tags',
     ),
@@ -279,7 +280,7 @@ export const calmUpdateShape = {
     .array(z.string().min(1))
     .optional()
     .describe(
-      'feature only. Only after the user confirmed removing exactly these images: the image keys (e.g. ' +
+      'feature and task only. Only after the user confirmed removing exactly these images: the image keys (e.g. ' +
         '"imageId:4e4b…") a new description may drop. A refused call lists them. Any other ' +
         'dropped image is still refused',
     ),

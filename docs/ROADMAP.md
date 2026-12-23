@@ -5,12 +5,15 @@ narrow what it partly does, and remove what it completes. Link the PR or analysi
 
 ## Next
 
-- **`calm_update` for tasks** (status, assignee, sprint, priority), reusing the feature guards.
-  First sample whether task descriptions hold images; the Tasks REST API has no server-side filter.
 - **`project_name` for `calm_create`**, resolved like `calm_list` does, for documents, features and
   tasks.
 - **Text search** on task titles (case-insensitive, applied while paging, like the timebox filter).
 - **Several ids in one `calm_get`**, e.g. all features of a defect in one call.
+- **More task fields in `calm_update`**: quality gates and checklist items, scope, deliverable, story
+  points, effort, approval state of requirements, the risk fields, and clearing a sprint (Cloud ALM ignores `timeboxId: null`).
+  Each needs its own check on a tenant. Also display ids for `task`, with a lookup through the
+  task list, and a check whether a task description with an image pasted in the UI can be changed
+  (one copied from a feature answers 403).
 - **Display ids in `calm_get` for documents, process nodes and test cases**, with the lookup
   `calm_create` already uses (only features take one today).
 - **Check the spec-only analytics catalogues on a tenant with monitoring data** (Jobs, Exceptions,

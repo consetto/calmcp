@@ -31,7 +31,8 @@ const MODES = [
     label: 'with calm_create and calm_update',
     writeEnabled: true,
     updateEnabled: true,
-    budget: 18_500,
+    // Raised from 18 500 for the task resource of calm_update (about 150 bytes).
+    budget: 18_800,
   },
 ];
 

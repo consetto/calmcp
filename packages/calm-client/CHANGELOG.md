@@ -11,6 +11,8 @@ interface.
   `AuthError` names the status), reads at most 256 KB of the answer, and `authorize(signal)` stops
   waiting when the caller's signal fires. `AuthProvider.authorize` takes the signal as an optional
   parameter; the HTTP clients pass theirs.
+- `CalmClients.updateRest(service, path, body)`: PATCH of a REST resource such as `/tasks/<id>`,
+  behind the update switch like `updateOData`.
 
 ## 0.1.0
 

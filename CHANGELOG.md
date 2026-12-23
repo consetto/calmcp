@@ -6,6 +6,17 @@ described on the [GitHub releases page](https://github.com/consetto/calmcp/relea
 
 ## Unreleased
 
+### Added
+
+- **`calm_update` for tasks** (resource `task`): title, HTML description, status, sub-status,
+  priority, assignee, sprint, start and due date of a task, through
+  `PATCH /calm-tasks/v1/tasks/{id}`, with the checks features have (change check, allowlist, image
+  guard, audit). A status or sub-status that does not fit the task type is refused before sending;
+  `null` clears the assignee and the due date and is refused where Cloud ALM would ignore it
+  (sprint) or store it as text (description). A status or sub-status Cloud ALM moved along with
+  the change is listed under `alsoChangedByCloudAlm`. Quality gates and checklist items are
+  refused. Needs `calm-api.tasks.write`.
+
 ### Changed
 
 - `calm_update` refuses `remove_images` where it had no effect: without a new description, or for an
@@ -16,6 +27,11 @@ described on the [GitHub releases page](https://github.com/consetto/calmcp/relea
 
 ### Fixed
 
+- The `timeboxId` of a new task named the list resource `timeboxes`, which does not exist; it is
+  `project_timeboxes`.
+- Two parallel `calm_update` calls on the same feature with the same timestamp could both pass the
+  change check, and the later one overwrote the earlier. Calls on one object now run one after the
+  other within a calmcp instance, so the second is refused with `CONFLICT`.
 - A feature link (`feature_url_reference`) given with an upper-case feature uuid was not checked
   against the existing links, so a duplicate could be created.
 - `timebox_id` in upper case matched no task and answered "No records matched".

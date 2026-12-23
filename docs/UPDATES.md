@@ -18,7 +18,21 @@ Implemented on this basis:
 - **`calm_update` for features**, behind `CALM_UPDATE_ENABLED`, with every point of "What a safe
   update tool would need" below: PATCH of only the changed fields, a field allowlist, the image
   guard, the change check against `modifiedAt`, no target-state endpoints, documents excluded, an
-  audit log, and the Writer scope on HTTP. Tasks and the other objects are not covered yet.
+  audit log, and the Writer scope on HTTP.
+- **`calm_update` for tasks** (resource `task`, 2026-12-21), with the same checks through the Tasks
+  REST API (`PATCH /tasks/{id}`). Checked on a tenant: a PATCH changes only the fields it carries;
+  `lastChangedTimestamp` moves with every change and is null until the first one, so
+  `createdTimestamp` stands in; a status or sub-status of another task type is refused with 400;
+  `null` clears `assigneeId` and `dueDate`, is answered 200 and ignored for `timeboxId`, and is
+  stored as the text "null" for `description`; an empty `assigneeId` is stored as such; unknown
+  fields are ignored. Status and sub-status are coupled (a done defect becomes `DFC_CLOSED`, a
+  requirement's status moves its sub-status, a requirement's sub-status must fit its approval
+  state), so the answer lists what Cloud ALM changed alongside. Risks have sub-statuses the spec does not list (`RI_OPEN`, `RI_INP`, `RI_MTG`), which move
+  the same way. Roadmap tasks (`CALMTMPL`) take the `CIPTK*` statuses, priority and dates; a new
+  title is answered 400 (tenant, 2026-12-22). Quality gates and checklist items are refused, not
+  tested. A sample of 130 task descriptions held no image. With an image (copied from a
+  feature) in a task description, a change that keeps it was answered 403 and nothing saved;
+  dropping it through `remove_images` worked.
 - **Tags of tasks** (`calm_update` resource `task_tags`), with the add and remove interface of
   point 5 below. Checked on a tenant on 2026-11-11: `POST /tasks/updateTags` replaces the list,
   creates a tag that does not exist, and works for every task type. It answers 200 with an echo of
@@ -146,7 +160,8 @@ object references it.
    unless the call names exactly those images in `remove_images`. The error lists their keys.
 4. **A change check instead of optimistic locking.** The call carries the `modifiedAt` (or
    `lastChangedTimestamp`) the model read. The tool re-reads the object and refuses if it changed
-   since. This narrows the race window to milliseconds; it cannot close it.
+   since. This narrows the race window to milliseconds; it cannot close it. Calls on one object run
+   one after the other within a calmcp instance (`src/tools/objectLock.ts`).
 5. **No target-state endpoints** (`updateTags`) at first, or only with an explicit add/remove
    interface that reads the current tags and sends the merged set.
 6. **Documents excluded,** and the document read path marked: when a `content` comes from the
