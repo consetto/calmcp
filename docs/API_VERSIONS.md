@@ -1,8 +1,7 @@
 # SAP Cloud ALM API versions
 
-Every service calmcp talks to is on API version **`v1`** — that is the version in the URL path and
+Every service calmcp talks to is on API version **`v1`**. That is the version in the URL path, and
 it has not changed. What moves between refreshes is the *spec revision* of each individual API.
-
 
 | Artifact | Version | API | Service path |
 | --- | --- | --- | --- |

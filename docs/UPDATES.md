@@ -1,8 +1,8 @@
 # Updating Cloud ALM objects: analysis
 
 Can calmcp offer updates to existing objects, and what could a read-modify-write lose? calmcp started
-create-only; this analysis led to `calm_update` for features (see Status and the README, "Update
-access"). This analysis looks at what the Cloud ALM APIs
+create-only; this analysis led to `calm_update` for features and tasks (see Status and
+[Creating and changing objects](write-access.md)). This analysis looks at what the Cloud ALM APIs
 allow, where rich text and images live, and what a safe update tool would need.
 
 Sources: the OpenAPI specs of the 19 Cloud ALM APIs (pulled 2026-09-21), SAP's *API Guide for SAP
@@ -27,12 +27,13 @@ Implemented on this basis:
   stored as the text "null" for `description`; an empty `assigneeId` is stored as such; unknown
   fields are ignored. Status and sub-status are coupled (a done defect becomes `DFC_CLOSED`, a
   requirement's status moves its sub-status, a requirement's sub-status must fit its approval
-  state), so the answer lists what Cloud ALM changed alongside. Risks have sub-statuses the spec does not list (`RI_OPEN`, `RI_INP`, `RI_MTG`), which move
-  the same way. Roadmap tasks (`CALMTMPL`) take the `CIPTK*` statuses, priority and dates; a new
+  state), so the answer lists what Cloud ALM changed alongside. Risks have sub-statuses the spec does
+  not list (`RI_OPEN`, `RI_INP`, `RI_MTG`), which move the same way. Roadmap tasks (`CALMTMPL`) take the `CIPTK*` statuses, priority and dates; a new
   title is answered 400 (tenant, 2026-12-22). Quality gates and checklist items are refused, not
-  tested. A sample of 130 task descriptions held no image. With an image (copied from a
-  feature) in a task description, a change that keeps it was answered 403 and nothing saved;
-  dropping it through `remove_images` worked.
+  tested. A sample of 130 task descriptions held no image. A task
+  description with an image first stored on a feature can be changed with the image kept, and
+  without it through `remove_images`. A 403 seen on 2026-12-21 came from a test image whose id was
+  not a uuid (tenant, 2026-12-23). A requirement in progress refused a new description with 400.
 - **Tags of tasks** (`calm_update` resource `task_tags`), with the add and remove interface of
   point 5 below. Checked on a tenant on 2026-11-11: `POST /tasks/updateTags` replaces the list,
   creates a tag that does not exist, and works for every task type. It answers 200 with an echo of
@@ -52,7 +53,7 @@ Implemented on this basis:
   images cannot have its description changed through the API at all, even when every image is
   kept. Cloud ALM's image service answers 403 to the API's technical user (`updateUsedImages`), the
   PATCH fails with 500 and nothing is saved. The image guard below still matters for features
-  whose images are added later in the UI; see the README, "Update access".
+  whose images are added later in the UI; see [Update access](write-access.md#update-access-opt-in).
   **No longer seen (tenant tests 2026-11-12 and 2026-11-25):** such a description was changed
   with every image kept, and with one image removed through `remove_images`; the change was
   stored and `modifiedAt` moved.
@@ -132,8 +133,8 @@ HTML back keeps the images. They are lost when the new text omits or alters a ta
 AI does when asked to "shorten the description" or "fix the wording". The API would accept it
 without complaint.
 
-Not verified: whether task, test and process descriptions can hold images (the Tasks REST API has
-no server-side filter to check cheaply), and whether the image service deletes an image once no
+Task descriptions can hold images too (tenant, 2026-12-23). Not verified: whether test and process
+descriptions can, and whether the image service deletes an image once no
 object references it.
 
 ## Other risks of an update tool
@@ -173,6 +174,8 @@ object references it.
    `Writer` scope on HTTP, off by default.
 
 ## Suggested first step
+
+Both steps below are done (see Status); the text is kept for the reasoning.
 
 Independent of any update tool, and cheap: make the document read path honest. When a document's
 `content` is returned, calmcp cannot see the stripped images, but it can check the server side with

@@ -1,7 +1,8 @@
 # calmcp: guide for contributors and coding agents
 
-calmcp is an MCP server for SAP Cloud ALM. The README describes what it does; this file describes how
-to change it without breaking what models rely on.
+calmcp is an MCP server for SAP Cloud ALM. The README describes what it does and lists the
+pages in `docs/` that hold the details; this file describes how to change it without breaking what
+models rely on.
 
 ## Principles
 
@@ -45,10 +46,10 @@ to change it without breaking what models rely on.
 | Task | Files |
 | --- | --- |
 | New `calm_list`/`calm_get` resource | `src/tools/registry/{list,get}.ts`, a test in `tests/unit/registry.test.ts`; `calm_resources` derives its catalog from the registry |
-| New tool parameter | `src/tools/schemas.ts`, the handler, the tool description in `src/tools/index.ts`, `README.md`; check the size budget in `tests/unit/schema.test.ts` |
-| New `calm_create` resource | `src/tools/create.ts` (schema from the spec's `*-create` body), `src/client/scopes.ts` (write scope), README "Write access", `mcpb-manifest.json` tool description |
-| New `calm_update` resource | `src/tools/update.ts` (allowlist from the spec's `*-update` body), `src/client/scopes.ts`, README "Update access", `mcpb-manifest.json` |
-| New Cloud ALM service | `SERVICE_PATHS` in `src/client/connection.ts`, `src/client/scopes.ts`, `docs/API_VERSIONS.md`, README "Cloud ALM API scopes" |
+| New tool parameter | `src/tools/schemas.ts`, the handler, the tool description in `src/tools/index.ts`, `docs/tools.md`; check the size budget in `tests/unit/schema.test.ts` |
+| New `calm_create` resource | `src/tools/create.ts` (schema from the spec's `*-create` body), `src/client/scopes.ts` (write scope), `docs/write-access.md`, `mcpb-manifest.json` tool description |
+| New `calm_update` resource | `src/tools/update.ts` (allowlist from the spec's `*-update` body), `src/client/scopes.ts`, `docs/write-access.md`, `mcpb-manifest.json` |
+| New Cloud ALM service | `SERVICE_PATHS` in `src/client/connection.ts`, `src/client/scopes.ts`, `docs/API_VERSIONS.md`, `docs/configuration.md` |
 | Change in `src/client/` | It is a published interface: other projects build on it. Keep calmcp-specific wording, environment variables and MCP concepts out of it; a new dependency goes into `packages/calm-client/package.json` too; raise the package version when the interface changes. `tests/unit/clientBoundary.test.ts` and `npm run test:client` check the boundary |
 | Server instructions or tool descriptions | Text only, but it is what models read: the tool-surface comment on the PR shows the diff and its token cost |
 | Version | `npm version <x.y.z>` syncs `mcpb-manifest.json`, `mta.yaml` and `src/server.ts`; CI checks it |

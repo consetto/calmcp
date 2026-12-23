@@ -2,7 +2,9 @@
 
 Status: proposal (2026-11-05), from the architecture review. Covers two roadmap items: declarative
 parameter specs for `calm_list`/`calm_get` resources, and domain modules that keep everything calmcp
-knows about one Cloud ALM area in one file. Nothing here is implemented yet.
+knows about one Cloud ALM area in one file. Neither is implemented yet. One finding is fixed: since
+1.0.1 `calm_list` refuses `rest_filters` keys the endpoint does not take. File names and byte budgets
+below were checked again on 2026-12-23.
 
 ## Why
 
@@ -23,19 +25,19 @@ parameters it reads is found by calling `build` with and without placeholder val
 
 Found while researching this proposal:
 
-- **`rest_filters` accepts any key.** `landscape_objects`, `landscape_access_control_lists` and
-  `bsm_events` forward every key except the paging ones. The specs name the keys:
+- **`rest_filters` accepted any key** (fixed in 1.0.1). `landscape_objects`, `landscape_access_control_lists` and
+  `bsm_events` forwarded every key except the paging ones. The specs name the keys:
   `/landscapeObjects` takes objectType, source, lmsId, serviceType, systemNumber, name, role,
   externalId, deploymentModel (`YAML/CALM_LMS.yaml`); `/events` takes type, serviceName, eventType,
   serviceType, period, startTime, endTime (`YAML/CALM_BSM.yaml`). A misspelled key (`objecttype`,
-  `service_name`) goes out unchanged, and Cloud ALM ignores it (tenant check below): the caller
-  gets an unfiltered list that looks filtered, the failure AGENTS.md puts first.
+  `service_name`) went out unchanged, and Cloud ALM ignores it (tenant check below): the caller
+  got an unfiltered list that looks filtered, the failure AGENTS.md puts first.
 - **Scopes are in the specs only partly.** Only the Projects (`CALM_PJM.yaml`) and Tasks
   (`CALM_TKM.yaml`) specs annotate each operation with its OAuth scope. The others rely on SAP's API
   guide, so `src/client/scopes.ts` can be checked against the specs for two services only.
 - Knowledge about one area is spread over the operation files: for tasks, `registry/list.ts`,
-  `registry/get.ts`, `create.ts`, `constants.ts`/`codeLists.ts`, `config.ts` (`SERVICE_PATHS`) and
-  `calm/scopes.ts`. The "Change these together" table in AGENTS.md exists because of that.
+  `registry/get.ts`, `create.ts`, `constants.ts`/`codeLists.ts`, `src/client/connection.ts`
+  (`SERVICE_PATHS`) and `src/client/scopes.ts`. The "Change these together" table in AGENTS.md exists because of that.
 
 ### Tenant check of `rest_filters` (2026-11-05)
 
@@ -53,10 +55,9 @@ BusinessService), each with `limit=500`:
 | `objectType=NO_SUCH_TYPE` | 400 |
 
 Unknown keys are ignored, keys are case-sensitive, unknown values are refused. `/events`
-(`bsm_events`) also answers 200 to `bogusKey`. calmcp forwards `rest_filters` keys unchanged
-(`filteredCollection` in `src/tools/registry/list.ts`), so `calm_list` passes the misspelling
-through and returns the unfiltered list. Because this is a wrong answer today, the allowlist is
-not held back for the refactor: it can be added to the current `list.ts` and carried over.
+(`bsm_events`) also answers 200 to `bogusKey`. calmcp forwarded the keys
+unchanged at the time, so `calm_list` returned the unfiltered list. The allowlist was therefore not
+held back for the refactor: it is in `src/tools/registry/list.ts` today and carries over.
 
 ## The constraint: the advertised tool schema stays flat
 
@@ -64,7 +65,7 @@ The obvious typed design, a discriminated union per resource in the `calm_list` 
 be advertised. Copilot Studio, Gemini and Azure AI Foundry drop a server whose tool schema uses
 `anyOf`/`oneOf`/`allOf`/`$ref` (`tests/unit/schema.test.ts`; a Microsoft Q&A answer reports the
 same for Foundry). Splitting `calm_list` into one tool per domain (`calm_list_tasks`, ...) would multiply
-the tool count and the schema bytes sent on every turn (budgets of 14 000, 16 000 and 18 500 bytes),
+the tool count and the schema bytes sent on every turn (budgets of 14 000, 16 000 and 18 800 bytes),
 go against the common guidance to keep an MCP server's tool count small, and break every prompt,
 recipe and agent configuration that names `calm_list`.
 
@@ -182,7 +183,7 @@ src/domains/
 
 Each module exports `defineDomain({ list, get, create, update })`. The tool handlers in
 `src/tools/` keep importing the four compiled registries and do not change. `SERVICE_PATHS`
-(`config.ts`) and the scope tables (`calm/scopes.ts`) are derived from `SERVICES` and stay exported
+(`src/client/connection.ts`) and the scope tables (`src/client/scopes.ts`) are derived from `SERVICES` and stay exported
 under their current names, so callers outside the registry do not change either. The analytics
 catalogue and recipes stay in `src/tools/`: they describe providers and workflows, not resources.
 
@@ -223,10 +224,8 @@ as internal in the CHANGELOG.
 
 Released together as a minor version with a "Behaviour changes" section in the CHANGELOG.
 
-- **`rest_filters` limited to the spec's keys** (may ship earlier, see the tenant check). A call
+- **`rest_filters` limited to the spec's keys** (shipped in 1.0.1, see the tenant check). A call
   with an unknown key becomes `INVALID_ARGUMENT` naming the accepted keys; a key that differs only in case is answered with the right spelling.
-  An agent that sent a wrong key got unfiltered data before and gets an error now, which it fixes on
-  the next call. Prompts or recipes with a wrong key need correcting.
 - **Per-resource parameter descriptions and values in `calm_resources`.** Additive: `parameters`
   gains descriptions (what `status` means for this resource). The per-topic answer grows; the full
   catalogue must stay under the response budget, so details go into the topic answer only.
@@ -250,7 +249,7 @@ parameter hints in `src/tools/index.ts`, as for 1.0.
    `ignoredParams` keep their signatures.
 4. Domain modules: entries moved per domain, registries compiled, AGENTS.md table updated.
 5. `scripts/check-specs.mjs`, including the create and update payloads.
-6. Phase 2 PRs. The `rest_filters` allowlist can go first, ahead of step 1.
+6. The remaining Phase 2 PRs.
 
 Steps 1 to 4 should land before the next batch of resources from "More reads" in the roadmap, so
 new resources are written in the new form instead of being migrated later.
@@ -263,7 +262,7 @@ new resources are written in the new form instead of being migrated later.
 - **One tool per domain.** Rejected for tool count, schema size and compatibility (above).
 - **Discriminated unions in the input schema.** Rejected: hosts drop the server.
 - **Keep the probe and add a test that `required` is read.** The cheapest option. It fixes one
-  drift but not `rest_filters`, the implicit paging style or per-resource descriptions. A fallback
+  drift but not the implicit paging style or per-resource descriptions. A fallback
   if the refactor is postponed.
 
 ## Open questions
