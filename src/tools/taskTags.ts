@@ -22,6 +22,7 @@ import type { CalmClients } from '../calm/index.js';
 import { isGuid } from '../calm/odata.js';
 import { describeError, UnexpectedResponseError } from '../errors.js';
 import type { CalmUpdateArgs, UpdateAuditEntry } from './calmUpdate.js';
+import { withObjectLock } from './objectLock.js';
 import { errorResult, errorResultFrom, jsonResult } from './result.js';
 import type { Record_ } from './shape.js';
 import type { TagUpdateResource } from './update.js';
@@ -110,26 +111,9 @@ export async function handleTaskTags(
     );
   }
 
-  return withTaskLock(id, () => applyTags(clients, def, args, add, remove, audit));
-}
-
-/**
- * The tag calls per task waiting in this process, so a read, merge and write does not interleave
- * with another one on the same task: two calls adding different tags would both read the old list,
- * and the later write would drop the earlier tag. Other instances and edits in the UI stay racy.
- */
-const tagQueues = new Map<string, Promise<unknown>>();
-
-async function withTaskLock<T>(id: string, run: () => Promise<T>): Promise<T> {
-  const key = id.toLowerCase();
-  const previous = tagQueues.get(key) ?? Promise.resolve();
-  const current = previous.catch(() => undefined).then(run);
-  tagQueues.set(key, current);
-  try {
-    return await current;
-  } finally {
-    if (tagQueues.get(key) === current) tagQueues.delete(key);
-  }
+  // Two calls adding different tags would otherwise both read the old list, and the later write
+  // would drop the earlier tag.
+  return withObjectLock(def.service, id, () => applyTags(clients, def, args, add, remove, audit));
 }
 
 /** Read the task's tags, merge add and remove into them, write the list, read it back. */

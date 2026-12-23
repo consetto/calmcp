@@ -56,6 +56,12 @@ export class CalmClients extends ClientContainer {
   }
 
   /** @throws {ConfigError} When update access is disabled. */
+  override async updateRest(service: ServiceName, path: string, body: unknown): Promise<unknown> {
+    if (!this.updateEnabled) throw updateDisabled();
+    return super.updateRest(service, path, body);
+  }
+
+  /** @throws {ConfigError} When update access is disabled. */
   override async postChange(service: ServiceName, path: string, body: unknown): Promise<unknown> {
     if (!this.updateEnabled) throw updateDisabled();
     return super.postChange(service, path, body);

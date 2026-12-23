@@ -159,6 +159,25 @@ export class CalmClients {
   }
 
   /**
+   * PATCH fields of an existing REST resource, such as `/tasks/<id>`.
+   *
+   * Like {@link updateOData}: sends exactly the body it is given, never retried, and behind the
+   * update switch.
+   *
+   * @param service - The owning service.
+   * @param path - Service-relative path beginning with `/`, the key already encoded.
+   * @param body - The fields to change.
+   * @returns The response body.
+   * @throws {ConfigError} When update access is switched off.
+   */
+  async updateRest(service: ServiceName, path: string, body: unknown): Promise<unknown> {
+    if (!this.updateEnabled) {
+      throw ConfigError.updateDisabled();
+    }
+    return this.clients[service].patch(path, body);
+  }
+
+  /**
    * POST to an endpoint that changes an existing object rather than creating one, such as
    * `/tasks/updateTags`, which replaces a task's tag list. It is an update by effect, so it sits
    * behind the update switch, not the create switch: code that only creates must never reach it.

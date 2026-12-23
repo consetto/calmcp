@@ -101,12 +101,16 @@ function describeUpdateResource(name: string, def: UpdateResource | TagUpdateRes
     resource: name,
     tool: 'calm_update',
     service: def.service,
-    entitySet: def.entitySet,
+    ...(def.entitySet ? { entitySet: def.entitySet } : {}),
     description: def.description,
     fields: describeObject(def.schema),
     guards: [
-      `Pass ${def.modifiedField} exactly as calm_get returned it as expected_modified_at; the ` +
-        'update is refused if the object changed since.',
+      `Pass ${def.modifiedField} exactly as calm_get returned it as expected_modified_at` +
+        (def.modifiedFallback
+          ? ` (${def.modifiedFallback} while ${def.modifiedField} is null, on an object never changed)`
+          : '') +
+        '; the update is refused if the object changed since.',
+      ...(def.restPath ? ['id is the uuid (calm_list returns it as id), not a display id.'] : []),
       `A change to ${def.richTextFields.join(', ')} that drops an <img> tag is refused unless ` +
         'remove_images names that image (the refusal lists the keys).',
       `${def.richTextFields.join(', ')} may contain only formatted-text HTML: no scripts, ` +
@@ -114,8 +118,10 @@ function describeUpdateResource(name: string, def: UpdateResource | TagUpdateRes
       'Fields already holding the requested value are not sent.',
     ],
     example:
-      `calm_update({ resource: '${name}', id: '<uuid>', expected_modified_at: '<modifiedAt>', ` +
-      "changes: { statusCode: 'IN_TESTING' } })",
+      `calm_update({ resource: '${name}', id: '<uuid>', expected_modified_at: '<${def.modifiedField}>', ` +
+      (name === 'task'
+        ? "changes: { status: 'CIPTKINP', assigneeId: '<user id>' } })"
+        : "changes: { statusCode: 'IN_TESTING' } })"),
   };
 }
 

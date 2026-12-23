@@ -4,6 +4,27 @@ calmcp follows [semantic versioning](https://semver.org) from 1.0 on; the README
 "Versioning and stability" says what counts as the public interface. Releases before 1.0 are
 described on the [GitHub releases page](https://github.com/consetto/calmcp/releases).
 
+## Unreleased
+
+### Added
+
+- **`calm_update` for tasks** (resource `task`): title, HTML description, status, sub-status,
+  priority, assignee, sprint, start and due date of a task, through
+  `PATCH /calm-tasks/v1/tasks/{id}`, with the checks features have (change check, allowlist, image
+  guard, audit). A status or sub-status that does not fit the task type is refused before sending;
+  `null` clears the assignee and the due date and is refused where Cloud ALM would ignore it
+  (sprint) or store it as text (description). A status or sub-status Cloud ALM moved along with
+  the change is listed under `alsoChangedByCloudAlm`. Quality gates and checklist items are
+  refused. Needs `calm-api.tasks.write`.
+
+### Fixed
+
+- The `timeboxId` of a new task named the list resource `timeboxes`, which does not exist; it is
+  `project_timeboxes`.
+- Two parallel `calm_update` calls on the same feature with the same timestamp could both pass the
+  change check, and the later one overwrote the earlier. Calls on one object now run one after the
+  other within a calmcp instance, so the second is refused with `CONFLICT`.
+
 ## 1.4.1
 
 No change of behaviour a caller relies on: `calm_create` accepts the values of SAP's new
