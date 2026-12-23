@@ -39,10 +39,7 @@ import { parseFields, type Record_, ShapeError, unknownFieldsMessage } from './s
 
 /** How a total was arrived at. */
 export type CountMethod =
-  | 'odata-count'
-  | 'client-paging'
-  | 'analytics-measure'
-  | 'analytics-distinct';
+  'odata-count' | 'client-paging' | 'analytics-measure' | 'analytics-distinct';
 
 /** The result of a counting call: small, and explicit about where the number came from. */
 export interface CountResult {
