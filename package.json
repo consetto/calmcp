@@ -1,10 +1,14 @@
 {
   "name": "@consetto/calmcp",
-  "version": "1.4.1",
-  "description": "Model Context Protocol (MCP) server bridging AI assistants to SAP Cloud ALM. Read-only by default, with opt-in creates, links and feature updates. Deployable to SAP BTP Cloud Foundry.",
+  "version": "1.5.0",
+  "description": "SAP Cloud ALM MCP server (CALM MCP): ask Claude, ChatGPT, GitHub Copilot, Copilot Studio or Cursor about requirements, defects, tests and features. Read-only by default, with opt-in creates, links and updates. Runs locally or on SAP BTP.",
   "keywords": [
     "mcp",
     "mcp-server",
+    "calm-mcp",
+    "cloud-alm-mcp",
+    "sap-cloud-alm-mcp",
+    "sap-mcp",
     "model-context-protocol",
     "sap",
     "sap-cloud-alm",
@@ -17,7 +21,7 @@
     "test-management",
     "requirements-management"
   ],
-  "homepage": "https://github.com/consetto/calmcp#readme",
+  "homepage": "https://www.consetto.com/en/calm-mcp/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/consetto/calmcp.git"
