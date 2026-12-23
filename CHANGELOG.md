@@ -17,6 +17,14 @@ described on the [GitHub releases page](https://github.com/consetto/calmcp/relea
   the change is listed under `alsoChangedByCloudAlm`. Quality gates and checklist items are
   refused. Needs `calm-api.tasks.write`.
 
+### Changed
+
+- `calm_update` refuses `remove_images` where it had no effect: without a new description, or for an
+  image that is not in the current text or still in the new one. It was ignored without a word.
+- `calm_create` lists a field missing from Cloud ALM's answer under `notConfirmed` instead of
+  showing it as stored, and a list stored with another number of items under
+  `storedDiffersFromSent`.
+
 ### Fixed
 
 - The `timeboxId` of a new task named the list resource `timeboxes`, which does not exist; it is
@@ -24,6 +32,9 @@ described on the [GitHub releases page](https://github.com/consetto/calmcp/relea
 - Two parallel `calm_update` calls on the same feature with the same timestamp could both pass the
   change check, and the later one overwrote the earlier. Calls on one object now run one after the
   other within a calmcp instance, so the second is refused with `CONFLICT`.
+- A feature link (`feature_url_reference`) given with an upper-case feature uuid was not checked
+  against the existing links, so a duplicate could be created.
+- `timebox_id` in upper case matched no task and answered "No records matched".
 
 ## 1.4.1
 

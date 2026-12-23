@@ -696,6 +696,36 @@ describe('handleCalmCreate', () => {
     });
   });
 
+  it('names fields the answer does not show, and lists stored with other items', async () => {
+    agent.get(ORIGIN).intercept({ path: '/api/calm-tasks/v1/tasks', method: 'POST' }).reply(201, {
+      id: 't-3',
+      displayId: '3-14',
+      title: 'Story',
+      projectId: PROJECT,
+      type: 'CALMUS',
+      testClassifications: [],
+    });
+    const result = await handleCalmCreate(makeClients({ writeEnabled: true }), {
+      resource: 'task',
+      data: {
+        title: 'Story',
+        projectId: PROJECT,
+        type: 'CALMUS',
+        storyPoints: 5,
+        testClassifications: ['SECURITY'],
+      },
+    });
+    const body = parse(result) as { set: object; notConfirmedNote: string };
+    expect(body).toMatchObject({
+      created: true,
+      notConfirmed: ['storyPoints'],
+      storedDiffersFromSent: ['testClassifications'],
+      set: { testClassifications: { items: 0 } },
+    });
+    expect(body.set).not.toHaveProperty('storyPoints');
+    expect(body.notConfirmedNote).toContain('do not create it again');
+  });
+
   it('surfaces an OData error from the service', async () => {
     agent
       .get(ORIGIN)
@@ -923,6 +953,38 @@ describe('calm_create links', () => {
       url: 'https://example.com/spec',
     });
     expect(parse(result)).toMatchObject({ error: 'CONFLICT' });
+  });
+
+  it('finds an existing feature link when the uuid is given in upper case', async () => {
+    const lower = 'abcdef01-2345-4678-9abc-def012345678';
+    agent
+      .get(ORIGIN)
+      .intercept({
+        path: (path) =>
+          path.startsWith('/api/calm-features/v1/URLReferences?') &&
+          new URLSearchParams(path.split('?')[1]).get('$filter') === `parent_uuid eq '${lower}'`,
+      })
+      .reply(200, { value: [{ url: 'https://example.com/spec' }] });
+    const result = await create('feature_url_reference', {
+      featureId: lower.toUpperCase(),
+      name: 'Spec',
+      url: 'https://example.com/spec',
+    });
+    expect(parse(result)).toMatchObject({ error: 'CONFLICT' });
+  });
+
+  it('confirms a link from the names the answer uses, and not the task in the path', async () => {
+    post(`/api/calm-tasks/v1/tasks/${TASK}/comments`, { id: 'c-1', text: 'x' });
+    const comment = await create('task_comment', { taskId: TASK, text: 'x' });
+    expect(parse(comment)).not.toHaveProperty('notConfirmed');
+    post('/api/calm-testmanagement/v1/TaskAssignments', {
+      uuid: 'ta-1',
+      parentTestCase_ID: OTHER,
+      taskId: TASK,
+    });
+    const link = await create('test_case_task_link', { testCaseId: OTHER, taskId: TASK });
+    expect(parse(link)).toMatchObject({ set: { testCaseId: OTHER, taskId: TASK } });
+    expect(parse(link)).not.toHaveProperty('notConfirmed');
   });
 
   it('resolves a three-part test case display id such as 8-1-1', async () => {

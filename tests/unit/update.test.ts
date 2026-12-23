@@ -294,6 +294,31 @@ describe('handleCalmUpdate', () => {
     });
   });
 
+  it('refuses remove_images without a new description, before any request', async () => {
+    const result = await handleCalmUpdate(
+      clients(),
+      call({ title: 'New' }, { remove_images: ['aaa'] }),
+    );
+    expect(errorOf(result).message).toContain('remove_images has no effect');
+  });
+
+  it.each([
+    ['zzz', `<p>x</p>${img('bbb')}`, 'imageId:zzz is not in the current text'],
+    ['aaa', `<p>x</p>${img('aaa')}${img('bbb')}`, 'imageId:aaa is still in the new text'],
+    ['aaa', stored.description, 'imageId:aaa is still in the new text'],
+  ])(
+    'refuses remove_images %s that the change does not remove, without PATCHing',
+    async (id, description, text) => {
+      agent.get(ORIGIN).intercept({ path: FEATURE }).reply(200, stored);
+      const result = await handleCalmUpdate(
+        clients(),
+        call({ description }, { remove_images: [id] }),
+      );
+      expect(errorOf(result).error).toBe('INVALID_ARGUMENT');
+      expect(errorOf(result).message).toContain(text);
+    },
+  );
+
   it('still refuses an image the caller did not name', async () => {
     agent.get(ORIGIN).intercept({ path: FEATURE }).reply(200, stored);
     const result = await handleCalmUpdate(
