@@ -66,7 +66,7 @@
     "audit:ci": "audit-ci --config audit-ci.json"
   },
   "dependencies": {
-    "@arc-mcp/xsuaa-auth": "1.2.2",
+    "@arc-mcp/xsuaa-auth": "1.2.4",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@sap-cloud-sdk/connectivity": "^4.10.0",
     "commander": "^15.1.0",
