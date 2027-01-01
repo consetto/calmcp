@@ -1,6 +1,6 @@
 {
   "name": "@consetto/calmcp",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "SAP Cloud ALM MCP server (CALM MCP): ask Claude, ChatGPT, GitHub Copilot, Copilot Studio or Cursor about requirements, defects, tests and features. Read-only by default, with opt-in creates, links and updates. Runs locally or on SAP BTP.",
   "keywords": [
     "mcp",
