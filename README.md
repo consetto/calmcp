@@ -7,10 +7,9 @@
 <p align="center"><strong>Ask your AI assistant about your SAP projects, and get answers you can rely on.</strong></p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/@consetto/calmcp"><img src="https://img.shields.io/npm/v/@consetto/calmcp" alt="npm version"></a>
   <a href="https://github.com/consetto/calmcp/actions/workflows/ci.yml"><img src="https://github.com/consetto/calmcp/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
-  <a href="https://nodejs.org"><img src="https://img.shields.io/node/v/@consetto/calmcp" alt="Node.js version"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/npm/l/@consetto/calmcp" alt="MIT license"></a>
+  <a href="https://nodejs.org"><img src="https://raw.githubusercontent.com/consetto/calmcp/main/docs/assets/badge-node.svg" alt="Node.js version"></a>
+  <a href="LICENSE"><img src="https://raw.githubusercontent.com/consetto/calmcp/main/docs/assets/badge-license.svg" alt="MIT license"></a>
 </p>
 
 <p align="center">

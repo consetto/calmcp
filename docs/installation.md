@@ -68,7 +68,7 @@ Run `setup` again after the key changes. After it saved the key, these buttons a
 Cursor and VS Code:
 
 [![Install in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=calmcp&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBjb25zZXR0by9jYWxtY3AiXX0=)
-[![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_calmcp-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522calmcp%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540consetto%252Fcalmcp%2522%255D%257D)
+[![Install in VS Code](assets/badge-vscode.svg)](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522calmcp%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540consetto%252Fcalmcp%2522%255D%257D)
 
 calmcp stays read-only. Add `CALM_WRITE_ENABLED` or `CALM_UPDATE_ENABLED` to a client's calmcp
 entry only if the assistant there may create or change objects.
