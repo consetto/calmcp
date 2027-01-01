@@ -4,6 +4,24 @@ calmcp follows [semantic versioning](https://semver.org) from 1.0 on; the README
 "Versioning and stability" says what counts as the public interface. Releases before 1.0 are
 described on the [GitHub releases page](https://github.com/consetto/calmcp/releases).
 
+## 1.5.1
+
+Security updates of dependencies. Tools and settings are unchanged.
+
+### Security
+
+- Updated three indirect dependencies with known vulnerabilities: `node-forge` 1.7.0, `axios` 1.23.0
+  and `hono` 4.13.28. `node-forge` and `axios` are used for connections through a BTP destination;
+  the `hono` advisory affects only AWS Lambda adapters, which calmcp does not use.
+
+### Changed
+
+- Updated `@arc-mcp/xsuaa-auth` to 1.2.4 (sign-in on SAP BTP). It accepts the loopback redirect of a
+  dynamically registered client on another port and no longer makes an extra token request for
+  principal propagation.
+- The badges in the README and the installation guide are stored in the repository and no longer
+  depend on shields.io. The npm version badge is gone.
+
 ## 1.5.0
 
 `calm_update` changes tasks as well as features. One call that 1.4.1 accepted is now refused:
